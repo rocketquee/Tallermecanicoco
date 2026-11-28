@@ -19,6 +19,15 @@ npm run preview  # servir dist/ localmente
 El backend debe estar corriendo en `http://127.0.0.1:8000`: Vite redirige
 las peticiones `/api` hacia ese puerto (ver `vite.config.ts`).
 
+## Despliegue en Vercel
+
+El proyecto se despliega con **Root Directory = `frontend`**. `vercel.json`
+define `installCommand` y `buildCommand` que traducen la variable
+`npm_config_cache_dir` que inyecta el entorno de Vercel a la clave válida
+`npm_config_cache` y después la eliminan del entorno. Sin ese paso, npm 11
+avisa dos veces con `npm warn Unknown env config "cache-dir"` (una durante la
+instalación y otra durante el build).
+
 ## Organización de `src/`
 
 | Carpeta | Contenido |
