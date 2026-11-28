@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Activity, Menu } from 'lucide-react'
+import { CargadorTaller } from '../ui/CargadorTaller'
 import { Sidebar } from './Sidebar'
 import { useAuth } from '../../context/useAuth'
 
@@ -103,7 +104,18 @@ export function Layout() {
               : 'min-w-0 flex-1 bg-surface px-4 py-6 sm:px-6 lg:px-8'
           }
         >
-          <Outlet context={{ abrirMenu }} />
+          {/* Las pantallas se cargan por ruta; el menú lateral sigue visible
+              mientras llega el chunk correspondiente. */}
+          <Suspense
+            fallback={
+              <CargadorTaller
+                etiqueta="Cargando módulo…"
+                className="min-h-[60vh]"
+              />
+            }
+          >
+            <Outlet context={{ abrirMenu }} />
+          </Suspense>
         </main>
       </div>
     </div>
