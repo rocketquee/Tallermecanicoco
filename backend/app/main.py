@@ -29,6 +29,19 @@ from app.routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Avisa al arrancar si PostgreSQL no responde (no impide levantar la API)."""
+    print(f"[startup] CORS origenes exactos: {settings.cors_origins}")
+    if settings.cors_origin_regex:
+        print(f"[startup] CORS regex de comodines: {settings.cors_origin_regex}")
+    if "*" in settings.cors_origins:
+        print(
+            "[startup] ADVERTENCIA: CORS_ORIGINS permite cualquier origen. "
+            "En produccion define el dominio exacto de Vercel."
+        )
+    elif not settings.cors_origins and not settings.cors_origin_regex:
+        print(
+            "[startup] ADVERTENCIA: no hay origenes CORS validos; "
+            "el navegador bloqueara al frontend."
+        )
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
@@ -45,16 +58,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# El frontend (Vercel) llama a esta API desde otro origen. Con DB_SSLMODE y
-# JWT en variables de entorno, CORS_ORIGINS controla que origenes se aceptan.
-# Nota: allow_credentials queda en False porque el JWT viaja en el header
-# Authorization (no en cookies) y porque "*" no es compatible con credenciales.
+# El frontend (Vercel) llama a esta API desde otro origen. CORS_ORIGINS define
+# los origenes exactos permitidos y CORS_ORIGIN_REGEX cubre los comodines
+# (por ejemplo https://*.vercel.app para previews). Se declaran metodos y
+# encabezados concretos: el login usa POST con Content-Type JSON y, ya
+# autenticado, el header Authorization. allow_credentials queda en False
+# porque el JWT viaja en Authorization (no en cookies) y porque "*" no es
+# compatible con credenciales.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
+    max_age=600,
 )
 
 # Modulos de la API. Cada router define su prefijo corto (/clientes) y aqui

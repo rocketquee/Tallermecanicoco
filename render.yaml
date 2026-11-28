@@ -51,7 +51,12 @@ services:
         value: "480"
 
       # --- CORS ---
-      # "*" funciona de inmediato. Cambialo por la URL de Vercel cuando la
-      # tengas, por ejemplo: https://apex-elite.vercel.app
+      # Origen exacto del frontend en Vercel (sin barra final). Ejemplo:
+      #   https://apex-elite.vercel.app
+      # Para cubrir tambien los previews de Vercel:
+      #   https://apex-elite.vercel.app,https://*.vercel.app
+      # "*" funciona, pero deja la API abierta a cualquier origen.
+      # Cambia este valor en el panel de Render si el servicio ya existe:
+      # Environment -> CORS_ORIGINS.
       - key: CORS_ORIGINS
         value: "*"

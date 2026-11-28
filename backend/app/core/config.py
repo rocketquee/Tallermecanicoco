@@ -5,15 +5,57 @@ Si una variable obligatoria falta o tiene un tipo invalido, la aplicacion
 falla al arrancar en lugar de fallar a mitad de una peticion.
 """
 
+import json
+import re
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # E:\Tallermecanico\backend  (este archivo vive en backend\app\core\)
 BASE_DIR = Path(__file__).resolve().parents[2]
+
+
+def _limpiar_origen(bruto: str) -> str:
+    """Normaliza un origen escrito a mano en CORS_ORIGINS.
+
+    Acepta valores como ``https://app.vercel.app``, ``app.vercel.app``,
+    ``"https://app.vercel.app/"`` o ``https://app.vercel.app/login`` y
+    devuelve siempre ``esquema://host[:puerto]`` en minusculas y sin ruta.
+    Un ``*`` suelto se conserva; un comodin dentro del host tambien
+    (``https://*.vercel.app``). Devuelve "" si el valor no sirve.
+    """
+    origen = bruto.strip().strip("\"'").strip()
+    if not origen:
+        return ""
+    if origen == "*":
+        return "*"
+    # Sin esquema se asume HTTPS: en produccion el frontend siempre lo usa.
+    if "://" not in origen:
+        origen = f"https://{origen}"
+    try:
+        partes = urlsplit(origen)
+        esquema = partes.scheme.lower()
+        host = (partes.hostname or "").lower()
+        puerto = partes.port
+    except ValueError:
+        return ""
+    if esquema not in ("http", "https") or not host:
+        return ""
+    if puerto and not (
+        (esquema == "http" and puerto == 80)
+        or (esquema == "https" and puerto == 443)
+    ):
+        return f"{esquema}://{host}:{puerto}"
+    return f"{esquema}://{host}"
+
+
+def _patron_a_regex(patron: str) -> str:
+    """Convierte ``https://*.vercel.app`` en una regex anclada y segura."""
+    return re.escape(patron).replace(r"\*", "[^/]+")
 
 
 class Settings(BaseSettings):
@@ -33,10 +75,16 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
 
     # --- CORS ---
-    # "*" permite cualquier origen. En produccion conviene restringir a la URL
-    # del frontend en Vercel; se aceptan varias separadas por coma:
-    #   CORS_ORIGINS=https://miapp.vercel.app,https://miapp-git-main.vercel.app
+    # Origenes del frontend autorizados a llamar a la API desde el navegador.
+    # Acepta "*" (solo pruebas), una lista separada por coma, un arreglo JSON
+    # o comodines para previews de Vercel:
+    #   CORS_ORIGINS=https://apex-elite.vercel.app,https://*.vercel.app
+    # Cada valor se normaliza (espacios, comillas, barra final, ruta y
+    # mayusculas), asi que "apex-elite.vercel.app/" tambien es valido.
     CORS_ORIGINS: str = "*"
+    # Regex adicional opcional para casos que el comodin no cubra. Se combina
+    # con los comodines de CORS_ORIGINS; se evalua con fullmatch.
+    CORS_ORIGIN_REGEX: str | None = None
 
     # --- Base de datos PostgreSQL (Aiven) ---
     DB_HOST: str = "localhost"
@@ -67,13 +115,48 @@ class Settings(BaseSettings):
     MAX_FOTO_MB: int = 10
     MAX_FOTOS_POR_VEHICULO: int = 30
 
+    def _origenes_brutos(self) -> list[str]:
+        """Parte CORS_ORIGINS aceptando coma o un arreglo JSON."""
+        bruto = self.CORS_ORIGINS.strip()
+        if not bruto:
+            return ["*"]
+        if bruto.startswith("[") and bruto.endswith("]"):
+            try:
+                datos = json.loads(bruto)
+            except json.JSONDecodeError:
+                datos = None
+            if isinstance(datos, list):
+                return [str(item) for item in datos]
+        return bruto.split(",")
+
     @property
     def cors_origins(self) -> list[str]:
-        """Lista de origenes permitidos a partir de CORS_ORIGINS."""
-        bruto = self.CORS_ORIGINS.strip()
-        if not bruto or bruto == "*":
-            return ["*"]
-        return [origen.strip().rstrip("/") for origen in bruto.split(",") if origen.strip()]
+        """Origenes exactos permitidos, ya normalizados."""
+        origenes: list[str] = []
+        for bruto in self._origenes_brutos():
+            origen = _limpiar_origen(bruto)
+            if origen == "*":
+                return ["*"]
+            if not origen or "*" in origen:
+                continue
+            if origen not in origenes:
+                origenes.append(origen)
+        return origenes
+
+    @property
+    def cors_origin_regex(self) -> str | None:
+        """Regex de comodines (``https://*.vercel.app``) y patrones extra."""
+        patrones: list[str] = []
+        for bruto in self._origenes_brutos():
+            origen = _limpiar_origen(bruto)
+            if origen and origen != "*" and "*" in origen:
+                patrones.append(_patron_a_regex(origen))
+        extra = (self.CORS_ORIGIN_REGEX or "").strip()
+        if extra:
+            patrones.append(extra)
+        if not patrones:
+            return None
+        return "|".join(f"(?:{patron})" for patron in patrones)
 
     @property
     def upload_path(self) -> Path:
