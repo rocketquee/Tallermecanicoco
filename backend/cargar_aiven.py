@@ -7,8 +7,9 @@ Uso (PowerShell, desde la carpeta ``backend``)::
 
 El script lee las credenciales de ``backend/.env`` (DB_HOST, DB_PORT, DB_USER,
 DB_PASSWORD, DB_NAME y DB_SSLMODE), ejecuta en orden los archivos
-``01_*.sql`` ... ``17_*.sql`` de la carpeta ``sql/`` y se detiene en el primer
-error. Cada archivo maneja su propia transaccion (BEGIN/COMMIT).
+``01_*.sql`` ... ``15_*.sql`` de la carpeta ``sql/`` y se detiene en el primer
+error. Cada archivo maneja su propia transaccion (BEGIN/COMMIT) y se envia
+completo en una sola llamada ``cursor.execute()``.
 
 Bloques 01-11: nucleo operativo (clientes, vehiculos, ordenes, inventario,
 usuarios, proveedores/compras, finanzas, seguridad).
@@ -18,8 +19,9 @@ encuestas).
 Bloque 13: datos de demo del modulo premium.
 Bloque 14: refresco de fechas de datos demo (idempotente, re-ejecutable).
 Bloque 15: cierre del modulo premium (combustible al devolver cortesias).
-Bloque 16: snapshots CFDI demo y trazabilidad de cancelacion de facturas.
-Bloque 17: claves SAT por servicio/refaccion para preparar CFDI real.
+
+Con ULTIMO_BLOQUE = 15 los bloques 16 en adelante no se cargan, aunque existan
+en sql/; se aplican por separado cuando corresponda.
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ SQL_DIR = BASE_DIR.parent / "sql"
 # Archivos numerados: 01_catalogos.sql, 02_vehiculos.sql, ...
 PATRON_SCRIPT = re.compile(r"^(\d{2})_.*\.sql$", re.IGNORECASE)
 PRIMER_BLOQUE = 1
-ULTIMO_BLOQUE = 17
+ULTIMO_BLOQUE = 15
 
 
 def _es_host_local(host: str) -> bool:
@@ -107,7 +109,7 @@ def cargar_configuracion() -> dict[str, Any]:
 
 
 def listar_scripts() -> list[Path]:
-    """Devuelve los scripts numerados de sql/ en orden, validando del 01 al 11."""
+    """Devuelve los scripts numerados de sql/ en orden, del 01 al ULTIMO_BLOQUE."""
     if not SQL_DIR.is_dir():
         raise SystemExit(f"No existe la carpeta de scripts: {SQL_DIR}")
 
@@ -131,8 +133,13 @@ def listar_scripts() -> list[Path]:
         lista = ", ".join(f"{numero:02d}" for numero in faltantes)
         raise SystemExit(f"Faltan scripts obligatorios en {SQL_DIR}: {lista}")
 
-    # Se incluyen tambien bloques posteriores (12, 13, ...) si existen.
-    return [encontrados[numero] for numero in sorted(encontrados)]
+    # Se incluyen solo los bloques hasta ULTIMO_BLOQUE; los posteriores
+    # (16, 17, ...) se aplican aparte cuando corresponda.
+    return [
+        encontrados[numero]
+        for numero in sorted(encontrados)
+        if numero <= ULTIMO_BLOQUE
+    ]
 
 
 def _describir_error(exc: psycopg2.Error, sql: str) -> str:
