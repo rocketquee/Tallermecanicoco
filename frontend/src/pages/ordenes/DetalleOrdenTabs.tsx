@@ -12,6 +12,9 @@ import type { TiempoTrabajo, TiempoAbierto } from '../../types/tiempos'
 import type { NotaOrden } from '../../types/notas'
 import type { UsuarioSesion as Usuario } from '../../types/auth'
 
+import { SubirFotos } from '../../components/fotos/SubirFotos'
+import { GaleriaFotos } from '../../components/fotos/ GaleriaFotos'
+
 // -----------------------------------------------------------------------------
 // Inspección
 // -----------------------------------------------------------------------------
@@ -111,20 +114,35 @@ export function InspeccionPanel({
                         (pg) => pg.categoria === categoria && pg.punto === p.punto
                       )
                       const estado = puntoGuardado?.estado ?? 'Bueno'
-                      const info = getEstadoPuntoInfo(estado)
+                      const esNoAplica = estado === 'No_aplica'
                       return (
                         <div
                           key={p.punto}
                           className="flex items-center gap-2 p-2 rounded bg-white/[0.02] border border-line/50"
                         >
                           <span className="flex-1 text-[11px] text-foreground truncate">{p.punto}</span>
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-semibold ${
-                              info.color
-                            }`}
-                          >
-                            {info.etiqueta}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            <Boton size="lg" variante="exito" className="h-12 w-12">
+                              <span className="text-[10px]">Bueno</span>
+                            </Boton>
+                            <Boton size="lg" variante="advertencia" className="h-12 w-12">
+                              <span className="text-[10px]">Atención</span>
+                            </Boton>
+                            <Boton size="lg" variante="peligro" className="h-12 w-12">
+                              <span className="text-[10px]">Urgente</span>
+                            </Boton>
+                          </div>
+                          {esNoAplica ? (
+                            <Boton size="sm" variante="secundario" className="h-8 w-8">
+                              <span className="text-[8px]">No aplica</span>
+                            </Boton>
+                          ) : (
+                            <span
+                              className="inline-flex items-center px-2 py-0.5 rounded text-[8px] font-semibold bg-white/[0.8] border border-line"
+                            >
+                              {estado}
+                            </span>
+                          )}
                           {puntoGuardado?.nota && (
                             <span className="text-[9px] text-faint italic">{puntoGuardado.nota}</span>
                           )}
@@ -132,20 +150,35 @@ export function InspeccionPanel({
                       )
                     })
                 : Array.from(puntosPorCategoria.get(categoria) ?? []).map((punto) => {
-                    const info = getEstadoPuntoInfo(punto.estado)
+                    const esNoAplica = punto.estado === 'No_aplica'
                     return (
                       <div
                         key={punto.punto}
                         className="flex items-center gap-2 p-2 rounded bg-white/[0.02] border border-line/50"
                       >
                         <span className="flex-1 text-[11px] text-foreground truncate">{punto.punto}</span>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-semibold ${
-                            info.color
-                          }`}
-                        >
-                          {info.etiqueta}
-                        </span>
+                        <div className="flex items-center gap-1">
+                          <Boton size="lg" variante="exito" className="h-12 w-12">
+                            <span className="text-[10px]">Bueno</span>
+                          </Boton>
+                          <Boton size="lg" variante="advertencia" className="h-12 w-12">
+                            <span className="text-[10px]">Atención</span>
+                          </Boton>
+                          <Boton size="lg" variante="peligro" className="h-12 w-12">
+                            <span className="text-[10px]">Urgente</span>
+                          </Boton>
+                        </div>
+                        {esNoAplica ? (
+                          <Boton size="sm" variante="secundario" className="h-8 w-8">
+                            <span className="text-[8px]">No aplica</span>
+                          </Boton>
+                        ) : (
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded text-[8px] font-semibold bg-white/[0.8] border border-line"
+                          >
+                            {punto.estado}
+                          </span>
+                        )}
                         {punto.nota && (
                           <span className="text-[9px] text-faint italic">{punto.nota}</span>
                         )}

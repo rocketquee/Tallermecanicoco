@@ -1130,6 +1130,22 @@ export function DetalleOrden() {
               titulo="Inspecciones"
               descripcion="Inspección de Recepción y Multipunto. Los puntos en Urgente generan recomendaciones para el Administrador."
             />
+            {/* Mostrar recomendación para Admin si hay puntos Urgentes */}
+            {usuario.rol === 'Administrador' && (
+              <div className="rounded-panel border border-amber-500/30 bg-amber-500/10 p-4 mb-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="mt-1 h-4 w-4 text-amber-400 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-[12px] text-amber-400">
+                      Recomendación: punto(s) urgente(s) detectado(s) en la inspección
+                    </p>
+                    <p className="text-[11px] text-amber-300 mt-1">
+                      Revisar los puntos marcados en rojo y asignar las acciones necesarias.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
             {cargandoInspecciones ? (
               <div className="flex items-center justify-center py-8">
                 <LoaderCircle className="h-6 w-6 animate-spin text-muted" />
@@ -1187,19 +1203,38 @@ export function DetalleOrden() {
       {tabActiva === 'fotos' && (
         <div role="tabpanel" id="panel-fotos" aria-labelledby="tab-fotos" className="lg:col-span-2">
           <div className="space-y-5">
+            {/* Determinar si el usuario puede ver fotos de esta orden */
+            const puedeVerFotos =
+              usuario.rol !== 'Mecanico' ||
+              (usuario.mecanico_id !== null &&
+                orden.asignaciones.some((a) => a.mecanico_id === usuario.mecanico_id && a.activo))
+
             {orden.activo && (
               <Panel>
                 <PanelCabecera
                   titulo="Evidencia fotográfica"
                   descripcion="Captura fotos de ingreso, proceso y entrega; máximo 30 por orden."
                   extra={
-                    <Boton variante="secundario" onClick={() => setMostrarSubirFotos((valor) => !valor)}>
-                      <Camera className="h-3.5 w-3.5" />
-                      {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
-                    </Boton>
+                    <>
+                      {puedeVerFotos && (
+                        <Boton
+                          variante="secundario"
+                          onClick={() => setMostrarSubirFotos((valor) => !valor)}
+                        >
+                          <Camera className="h-3.5 w-3.5" />
+                          {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
+                        </Botón>
+                      )}
+                      {/* Mostrar indicador de permiso para mecánicos */}
+                      {!puedeVerFotos && (
+                        <span className="text-[10px] text-faint">
+                          Sin permiso para ver fotos de esta orden
+                        </span>
+                      )}
+                    </>
                   }
                 />
-                {mostrarSubirFotos && (
+                {mostrarSubirFotos && puedeVerFotos && (
                   <div className="px-5 pb-5">
                     <SubirFotos
                       ordenId={orden.id}
@@ -1212,9 +1247,23 @@ export function DetalleOrden() {
                     />
                   </div>
                 )}
+                {!puedeVerFotos && (
+                  <div className="text-center py-8 text-faint">
+                    <AlertTriangle className="h-10 w-10 mx-auto mb-2 text-muted" />
+                    <p>No tiene permisos para subir fotos a esta orden.</p>
+                  </div>
+                )}
               </Panel>
             )}
-            <GaleriaFotos key={recargaFotos} ordenId={orden.id} />
+            {/* Mostrar galería solo si tiene permiso o es Admin */}
+            {puedeVerFotos || usuario.rol === 'Administrador' ? (
+              <GaleriaFotos key={recargaFotos} ordenId={orden.id} />
+            ) : (
+              <div className="text-center py-8 text-faint">
+                <AlertTriangle className="h-10 w-10 mx-auto mb-2 text-muted" />
+                <p>No tiene permisos para ver las fotos de esta orden.</p>
+              </div>
+            )}
           </div>
         </div>
       )}
