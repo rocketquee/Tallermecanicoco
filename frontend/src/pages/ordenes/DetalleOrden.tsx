@@ -5,13 +5,19 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
+  Ban,
+  Camera,
   Car,
   CircleAlert,
+  ClipboardList,
   EyeOff,
   FileText,
   Gauge,
+  Hammer,
   LoaderCircle,
   Mail,
+  MessageSquare,
+  Pencil,
   Phone,
   Printer,
   RefreshCw,
@@ -28,7 +34,28 @@ import { formatearFechaCorta, formatearMoneda } from '../../lib/formato'
 import { etapasSiguientes, etiquetaEtapa } from '../../lib/ordenes-taller'
 import { mensajeDeError } from '../../services/errores'
 import { avanzarEtapa, obtenerOrden } from '../../services/ordenes'
+import { listarInspecciones, obtenerPlantilla } from '../../services/inspecciones'
+import { listarDanos } from '../../services/danos'
+import { listarTiempos, obtenerTiempoAbierto, detenerTiempo } from '../../services/tiempos'
+import { listarNotas } from '../../services/notas'
+import { listarHistorialOrden } from '../../services/auditoria'
 import type { ClienteOrden, OrdenDetalle, VehiculoOrden } from '../../types/ordenes'
+import type { Inspeccion, PlantillaPunto } from '../../types/inspecciones'
+import type { DanoVehiculo } from '../../types/danos'
+import type { TiempoTrabajo, TiempoAbierto } from '../../types/tiempos'
+import type { NotaOrden } from '../../types/notas'
+import type { HistorialEtapa } from '../../types/auditoria'
+import { CancelarOrdenModal } from './CancelarOrdenModal'
+import { EditarOrdenModal } from './EditarOrdenModal'
+import { GaleriaFotos } from '../../components/fotos/GaleriaFotos'
+import { SubirFotos } from '../../components/fotos/SubirFotos'
+import {
+  InspeccionPanel,
+  DanoPanel,
+  NotaPanel,
+  TiempoAbiertoPanel,
+  TiemposListado,
+} from './DetalleOrdenTabs'
 
 const numeroOrden = (id: number) => `ORD-${String(id).padStart(4, '0')}`
 
@@ -298,6 +325,14 @@ function PanelDatosOrden({ orden }: { orden: OrdenDetalle }) {
             {orden.mecanico_nombre ?? 'Sin asignar'}
           </dd>
         </div>
+        {orden.mecanicos_participantes.length > 0 && (
+          <div className="flex items-start justify-between gap-3">
+            <dt className="text-muted">Equipo</dt>
+            <dd className="max-w-56 text-right leading-5 text-foreground">
+              {orden.mecanicos_participantes.map((mecanico) => mecanico.nombre).join(', ')}
+            </dd>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-3">
           <dt className="text-muted">Ingreso</dt>
           <dd className="text-foreground">{fechaDe(orden.created_at)}</dd>
@@ -312,6 +347,14 @@ function PanelDatosOrden({ orden }: { orden: OrdenDetalle }) {
             {orden.detalles.length}
           </dd>
         </div>
+        {orden.estado === 'Cancelado' && orden.motivo_cancelacion && (
+          <div className="border-t border-negative/30 pt-3">
+            <dt className="text-negative">Motivo de cancelación</dt>
+            <dd className="mt-1 whitespace-pre-wrap leading-5 text-muted">
+              {orden.motivo_cancelacion}
+            </dd>
+          </div>
+        )}
       </dl>
     </Panel>
   )
@@ -506,6 +549,8 @@ function EsqueletoDetalle() {
   )
 }
 
+type TabDetalle = 'resumen' | 'inspeccion' | 'danos' | 'fotos' | 'notas' | 'tiempo' | 'historial';
+
 export function DetalleOrden() {
   const { usuario } = useAuth()
   const { id } = useParams<{ id: string }>()
@@ -519,7 +564,33 @@ export function DetalleOrden() {
   const [avanzando, setAvanzando] = useState(false)
   const [mensajeAccion, setMensajeAccion] = useState<string | null>(null)
   const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  const [mostrarCancelacion, setMostrarCancelacion] = useState(false)
+  const [mostrarEdicion, setMostrarEdicion] = useState(false)
+  const [mostrarSubirFotos, setMostrarSubirFotos] = useState(false)
+  const [recargaFotos, setRecargaFotos] = useState(0)
 
+  // Tabs
+  const [tabActiva, setTabActiva] = useState<TabDetalle>('resumen')
+
+  // Datos de tabs
+  const [inspecciones, setInspecciones] = useState<Inspeccion[]>([])
+  const [cargandoInspecciones, setCargandoInspecciones] = useState(false)
+  const [plantillaRecepcion, setPlantillaRecepcion] = useState<PlantillaPunto[]>([])
+  const [plantillaMultipunto, setPlantillaMultipunto] = useState<PlantillaPunto[]>([])
+
+  const [danos, setDanos] = useState<DanoVehiculo[]>([])
+  const [cargandoDanos, setCargandoDanos] = useState(false)
+
+  const [tiempos, setTiempos] = useState<TiempoTrabajo[]>([])
+  const [cargandoTiempos, setCargandoTiempos] = useState(false)
+  const [tiempoAbierto, setTiempoAbierto] = useState<TiempoAbierto | null>(null)
+
+  const [notas, setNotas] = useState<NotaOrden[]>([])
+  const [cargandoNotas, setCargandoNotas] = useState(false)
+  const [historial, setHistorial] = useState<HistorialEtapa[]>([])
+  const [cargandoHistorial, setCargandoHistorial] = useState(false)
+
+  // Cargar orden principal
   useEffect(() => {
     if (!idValido) {
       setCargando(false)
@@ -554,6 +625,105 @@ export function DetalleOrden() {
       vigente = false
     }
   }, [ordenId, idValido, recarga])
+
+  // Cargar datos de tabs cuando cambia la orden o recarga
+  useEffect(() => {
+    if (!orden) return
+
+    let vigente = true
+
+    // Inspecciones
+    const cargarInspecciones = async () => {
+      setCargandoInspecciones(true)
+      try {
+        const [insps, plantRecepcion, plantMultipunto] = await Promise.all([
+          listarInspecciones(ordenId),
+          obtenerPlantilla(ordenId, 'Recepcion'),
+          obtenerPlantilla(ordenId, 'Multipunto'),
+        ])
+        if (vigente) {
+          setInspecciones(insps)
+          setPlantillaRecepcion(plantRecepcion)
+          setPlantillaMultipunto(plantMultipunto)
+        }
+      } catch {
+        if (vigente) {
+          setInspecciones([])
+          setPlantillaRecepcion([])
+          setPlantillaMultipunto([])
+        }
+      } finally {
+        if (vigente) setCargandoInspecciones(false)
+      }
+    }
+
+    // Daños
+    const cargarDanos = async () => {
+      setCargandoDanos(true)
+      try {
+        const datos = await listarDanos(ordenId)
+        if (vigente) setDanos(datos)
+      } catch {
+        if (vigente) setDanos([])
+      } finally {
+        if (vigente) setCargandoDanos(false)
+      }
+    }
+
+    // Tiempos
+    const cargarTiempos = async () => {
+      setCargandoTiempos(true)
+      try {
+        const [t, abierto] = await Promise.all([
+          listarTiempos(ordenId),
+          obtenerTiempoAbierto().catch(() => null),
+        ])
+        if (vigente) {
+          setTiempos(t)
+          setTiempoAbierto(abierto)
+        }
+      } catch {
+        if (vigente) {
+          setTiempos([])
+          setTiempoAbierto(null)
+        }
+      } finally {
+        if (vigente) setCargandoTiempos(false)
+      }
+    }
+
+    // Notas
+    const cargarNotas = async () => {
+      setCargandoNotas(true)
+      try {
+        const datos = await listarNotas(ordenId)
+        if (vigente) setNotas(datos)
+      } catch {
+        if (vigente) setNotas([])
+      } finally {
+        if (vigente) setCargandoNotas(false)
+      }
+    }
+
+    const cargarHistorial = async () => {
+      setCargandoHistorial(true)
+      try {
+        const datos = await listarHistorialOrden(ordenId)
+        if (vigente) setHistorial(datos)
+      } catch {
+        if (vigente) setHistorial([])
+      } finally {
+        if (vigente) setCargandoHistorial(false)
+      }
+    }
+
+    // Cargar todo en paralelo
+    Promise.all([cargarInspecciones(), cargarDanos(), cargarTiempos(), cargarNotas(), cargarHistorial()])
+
+    return () => {
+      vigente = false
+    }
+  }, [orden, recarga, ordenId])
 
   const totalConceptos = orden
     ? new Set(orden.detalles.map((linea) => linea.tipo)).size
@@ -614,6 +784,16 @@ export function DetalleOrden() {
   const puedeAvanzar =
     orden.activo &&
     (usuario?.rol === 'Administrador' || usuario?.rol === 'Mecanico')
+  const puedeEditar =
+    orden.activo &&
+    usuario?.rol === 'Administrador' &&
+    orden.estado !== 'Entregado' &&
+    orden.estado !== 'Cancelado'
+  const puedeCancelar =
+    orden.activo &&
+    usuario?.rol === 'Administrador' &&
+    orden.estado !== 'Entregado' &&
+    orden.estado !== 'Cancelado'
 
   async function alAvanzarEtapa() {
     if (!orden || !siguiente) {
@@ -670,6 +850,18 @@ export function DetalleOrden() {
                 {avanzando
                   ? 'Avanzando…'
                   : `Avanzar a ${etiquetaEtapa(siguiente)}`}
+              </Boton>
+            )}
+            {puedeEditar && (
+              <Boton variante="secundario" onClick={() => setMostrarEdicion(true)}>
+                <Pencil className="h-3.5 w-3.5" />
+                Editar / Mecánicos
+              </Boton>
+            )}
+            {puedeCancelar && (
+              <Boton variante="peligro" onClick={() => setMostrarCancelacion(true)}>
+                <Ban className="h-3.5 w-3.5" />
+                Cancelar orden
               </Boton>
             )}
             <Boton onClick={() => window.print()}>
@@ -729,12 +921,47 @@ export function DetalleOrden() {
         )}
       </div>
 
+      {/* Navegación de tabs */}
+      <div className="border-b border-line">
+        <nav className="flex gap-1 overflow-x-auto px-4" role="tablist" aria-label="Secciones del detalle de la orden">
+          {[
+            { id: 'resumen', label: 'Resumen', icon: <FileText className="h-3.5 w-3.5" /> },
+            { id: 'inspeccion', label: 'Inspección', icon: <ClipboardList className="h-3.5 w-3.5" /> },
+            { id: 'danos', label: 'Daños', icon: <Hammer className="h-3.5 w-3.5" /> },
+            { id: 'fotos', label: 'Fotos', icon: <FileText className="h-3.5 w-3.5" /> },
+            { id: 'notas', label: 'Notas', icon: <MessageSquare className="h-3.5 w-3.5" /> },
+            { id: 'tiempo', label: 'Tiempo', icon: <Gauge className="h-3.5 w-3.5" /> },
+            { id: 'historial', label: 'Historial', icon: <ClipboardList className="h-3.5 w-3.5" /> },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={tabActiva === tab.id}
+              aria-controls={`panel-${tab.id}`}
+              id={`tab-${tab.id}`}
+              onClick={() => setTabActiva(tab.id as TabDetalle)}
+              className={`flex items-center gap-1.5 px-3 py-2.5 text-[11px] font-medium transition rounded-t-panel border-b-2 -mb-px whitespace-nowrap ${
+                tabActiva === tab.id
+                  ? 'border-sky-500 text-sky-400 bg-sky-500/10'
+                  : 'text-faint hover:text-foreground hover:bg-white/[0.02] border-transparent'
+              }`}
+            >
+              <span className="flex h-5 w-5 items-center justify-center">{tab.icon}</span>
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* Contenido de tabs */}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-5">
-          <section className="grid gap-4 sm:grid-cols-2">
-            <TarjetaCliente cliente={orden.cliente} />
-            <TarjetaVehiculo vehiculo={orden.vehiculo} />
-          </section>
+        {tabActiva === 'resumen' && (
+          <>
+            <div className="min-w-0 space-y-5" role="tabpanel" id="panel-resumen" aria-labelledby="tab-resumen">
+              <section className="grid gap-4 sm:grid-cols-2">
+                <TarjetaCliente cliente={orden.cliente} />
+                <TarjetaVehiculo vehiculo={orden.vehiculo} />
+              </section>
 
           <Panel>
             <PanelCabecera
@@ -892,7 +1119,226 @@ export function DetalleOrden() {
         <aside className="min-w-0 space-y-5">
           <PanelDatosOrden orden={orden} />
         </aside>
+      </>
+      )}
+
+      {/* Tab: Inspección */}
+      {tabActiva === 'inspeccion' && (
+        <div role="tabpanel" id="panel-inspeccion" aria-labelledby="tab-inspeccion" className="lg:col-span-2 space-y-5">
+          <Panel>
+            <PanelCabecera
+              titulo="Inspecciones"
+              descripcion="Inspección de Recepción y Multipunto. Los puntos en Urgente generan recomendaciones para el Administrador."
+            />
+            {cargandoInspecciones ? (
+              <div className="flex items-center justify-center py-8">
+                <LoaderCircle className="h-6 w-6 animate-spin text-muted" />
+              </div>
+            ) : inspecciones.length === 0 ? (
+              <div className="text-center py-8 text-faint">
+                <ClipboardList className="h-10 w-10 mx-auto mb-2 text-muted" />
+                <p>No hay inspecciones registradas.</p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {inspecciones.map((insp) => (
+                  <InspeccionPanel
+                    key={insp.id}
+                    inspeccion={insp}
+                    plantilla={insp.tipo === 'Recepcion' ? plantillaRecepcion : plantillaMultipunto}
+                    usuario={usuario!}
+                  />
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {/* Tab: Daños */}
+      {tabActiva === 'danos' && (
+        <div role="tabpanel" id="panel-danos" aria-labelledby="tab-danos" className="lg:col-span-2 space-y-5">
+          <Panel>
+            <PanelCabecera
+              titulo="Daños del vehículo"
+              descripcion="Daños previos (al recibir) y detectados en taller. Cada daño puede tener foto de evidencia."
+            />
+            {cargandoDanos ? (
+              <div className="flex items-center justify-center py-8">
+                <LoaderCircle className="h-6 w-6 animate-spin text-muted" />
+              </div>
+            ) : danos.length === 0 ? (
+              <div className="text-center py-8 text-faint">
+                <Hammer className="h-10 w-10 mx-auto mb-2 text-muted" />
+                <p>No hay daños registrados.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {danos.map((dano) => (
+                  <DanoPanel key={dano.id} dano={dano} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {/* Tab: Fotos */}
+      {tabActiva === 'fotos' && (
+        <div role="tabpanel" id="panel-fotos" aria-labelledby="tab-fotos" className="lg:col-span-2">
+          <div className="space-y-5">
+            {orden.activo && (
+              <Panel>
+                <PanelCabecera
+                  titulo="Evidencia fotográfica"
+                  descripcion="Captura fotos de ingreso, proceso y entrega; máximo 30 por orden."
+                  extra={
+                    <Boton variante="secundario" onClick={() => setMostrarSubirFotos((valor) => !valor)}>
+                      <Camera className="h-3.5 w-3.5" />
+                      {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
+                    </Boton>
+                  }
+                />
+                {mostrarSubirFotos && (
+                  <div className="px-5 pb-5">
+                    <SubirFotos
+                      ordenId={orden.id}
+                      onCompletado={() => {
+                        setMostrarSubirFotos(false)
+                        setRecargaFotos((valor) => valor + 1)
+                        setMensajeAccion('Fotos registradas correctamente.')
+                      }}
+                      onCerrar={() => setMostrarSubirFotos(false)}
+                    />
+                  </div>
+                )}
+              </Panel>
+            )}
+            <GaleriaFotos key={recargaFotos} ordenId={orden.id} />
+          </div>
+        </div>
+      )}
+
+      {/* Tab: Notas */}
+      {tabActiva === 'notas' && (
+        <div role="tabpanel" id="panel-notas" aria-labelledby="tab-notas" className="lg:col-span-2 space-y-5">
+          <Panel>
+            <PanelCabecera
+              titulo="Notas internas"
+              descripcion="Comunicación entre mecánico, recepción y administración. Visibilidad: Taller o Administración."
+            />
+            {cargandoNotas ? (
+              <div className="flex items-center justify-center py-8">
+                <LoaderCircle className="h-6 w-6 animate-spin text-muted" />
+              </div>
+            ) : notas.length === 0 ? (
+              <div className="text-center py-8 text-faint">
+                <MessageSquare className="h-10 w-10 mx-auto mb-2 text-muted" />
+                <p>No hay notas internas.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {notas.map((nota) => (
+                  <NotaPanel key={nota.id} nota={nota} />
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {/* Tab: Tiempo */}
+      {tabActiva === 'tiempo' && (
+        <div role="tabpanel" id="panel-tiempo" aria-labelledby="tab-tiempo" className="lg:col-span-2 space-y-5">
+          <Panel>
+            <PanelCabecera
+              titulo="Cronómetro de trabajo"
+              descripcion="Registro de horas reales por tarea. Un solo cronómetro abierto por mecánico."
+            />
+            {cargandoTiempos ? (
+              <div className="flex items-center justify-center py-8">
+                <LoaderCircle className="h-6 w-6 animate-spin text-muted" />
+              </div>
+            ) : (
+              <>
+                {tiempoAbierto && (
+                  <TiempoAbiertoPanel
+                    tiempo={tiempoAbierto}
+                    onDetener={async () => {
+                      try {
+                        await detenerTiempo()
+                        setRecarga((v) => v + 1)
+                      } catch (e) {
+                        console.error(e)
+                      }
+                    }}
+                  />
+                )}
+                <TiemposListado tiempos={tiempos} />
+              </>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {tabActiva === 'historial' && (
+        <div role="tabpanel" id="panel-historial" aria-labelledby="tab-historial" className="lg:col-span-2">
+          <Panel>
+            <PanelCabecera titulo="Historial de etapas" descripcion="Registro inmutable de cada cambio, con usuario y fecha." />
+            {cargandoHistorial ? (
+              <div className="flex justify-center py-8"><LoaderCircle className="h-6 w-6 animate-spin text-muted" /></div>
+            ) : historial.length === 0 ? (
+              <p className="py-8 text-center text-faint">No hay historial registrado.</p>
+            ) : (
+              <ol className="space-y-0 px-5 py-4">
+                {historial.map((etapa) => (
+                  <li key={etapa.id} className="relative border-l border-line pb-5 pl-5 last:pb-0">
+                    <span className="absolute -left-1.5 top-1 h-3 w-3 rounded-full bg-sky-500" />
+                    <p className="text-[12px] font-medium">
+                      {etapa.etapa_anterior ? `${etapa.etapa_anterior} → ` : 'Apertura → '}
+                      <strong>{etapa.etapa_nueva}</strong>
+                    </p>
+                    <p className="mt-1 text-[11px] text-faint">
+                      {etapa.usuario_nombre} · {new Date(etapa.created_at).toLocaleString()}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+        </div>
+      )}
+
       </div>
+      {/* Fin grid container */}
+
+      {mostrarEdicion && (
+        <EditarOrdenModal
+          orden={orden}
+          onCerrar={() => setMostrarEdicion(false)}
+          onGuardada={(actualizada) => {
+            setOrden(actualizada)
+            setMostrarEdicion(false)
+            setErrorAccion(null)
+            setMensajeAccion('Falla y equipo de mecánicos actualizados.')
+          }}
+        />
+      )}
+
+      {mostrarCancelacion && (
+        <CancelarOrdenModal
+          ordenId={orden.id}
+          onCerrar={() => setMostrarCancelacion(false)}
+          onCancelada={() => {
+            setMostrarCancelacion(false)
+            setErrorAccion(null)
+            setMensajeAccion(
+              `La orden ${numeroOrden(orden.id)} fue cancelada. El motivo quedó registrado en la bitácora.`,
+            )
+            setRecarga((valor) => valor + 1)
+          }}
+        />
+      )}
 
       <HojaImpresion orden={orden} />
     </div>

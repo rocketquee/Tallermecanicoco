@@ -100,6 +100,7 @@ class Settings(BaseSettings):
     DB_ECHO: bool = False
 
     # --- Seguridad / JWT ---
+    RLS_ENABLED: bool = True
     JWT_SECRET_KEY: SecretStr = SecretStr("cambiar-en-produccion")
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 480
@@ -109,6 +110,15 @@ class Settings(BaseSettings):
     # antes de continuar. Vive en la configuracion (no en el codigo del router)
     # para poder ajustarla por ambiente sin redesplegar.
     MONTO_AUTORIZACION: Decimal = Decimal("250000.00")
+
+    # --- CFDI y PAC (DEMO por defecto; real solo con datos completos) ---
+    CFDI_MODO_DEMO: bool = True
+    CFDI_SERIE: str = "A"
+    CFDI_EMISOR_RFC: str = ""
+    CFDI_EMISOR_NOMBRE: str = ""
+    CFDI_EMISOR_REGIMEN_FISCAL: str = ""
+    CFDI_EMISOR_CODIGO_POSTAL: str = ""
+    CFDI_EMISOR_LOGO: str = ""
 
     # --- Fotos de vehiculos (VEH-03, VEH-08) ---
     UPLOAD_DIR: Path = Path("storage/fotos")

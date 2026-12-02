@@ -10,7 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 EstadoOrden = Literal[
     "Recibido",
@@ -50,6 +50,54 @@ class OrdenCreate(BaseModel):
         return valor
 
 
+class OrdenUpdateIn(BaseModel):
+    """Edición atómica de falla y equipo de mecánicos (ORD-09)."""
+
+    falla_reportada: Optional[str] = Field(None, max_length=2000)
+    mecanico_ids: Optional[list[int]] = None
+
+    @field_validator("falla_reportada", mode="before")
+    @classmethod
+    def _limpiar_falla(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return " ".join(valor.split()) or None
+        return valor
+
+    @field_validator("mecanico_ids")
+    @classmethod
+    def _validar_mecanicos(cls, valor: list[int] | None) -> list[int] | None:
+        if valor is not None:
+            if any(mecanico_id <= 0 for mecanico_id in valor):
+                raise ValueError("Todos los mecánicos deben tener un id positivo")
+            if len(valor) != len(set(valor)):
+                raise ValueError("No repitas mecánicos en la asignación")
+        return valor
+
+    @model_validator(mode="after")
+    def _requiere_cambio(self) -> "OrdenUpdateIn":
+        if not self.model_fields_set:
+            raise ValueError("Envia falla_reportada o mecanico_ids")
+        return self
+
+
+class MecanicoOrdenOut(BaseModel):
+    id: int
+    nombre: str
+
+
+class CancelacionOrdenIn(BaseModel):
+    """Motivo obligatorio para cancelar una orden sin borrarla (ORD-11)."""
+
+    motivo: str = Field(..., min_length=3, max_length=2000)
+
+    @field_validator("motivo", mode="before")
+    @classmethod
+    def _limpiar_motivo(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return " ".join(valor.split())
+        return valor
+
+
 class OrdenOut(BaseModel):
     """Orden con los datos que necesita el frontend para listar y abrir.
 
@@ -70,6 +118,7 @@ class OrdenOut(BaseModel):
     mecanico_id: Optional[int] = None
     mecanico_nombre: Optional[str] = None
     total: Optional[Decimal] = None
+    motivo_cancelacion: Optional[str] = None
     created_at: datetime
     updated_at: datetime
     activo: bool
@@ -130,11 +179,13 @@ class OrdenDetalleOut(BaseModel):
     vehiculo: VehiculoOrdenOut
     mecanico_id: Optional[int] = None
     mecanico_nombre: Optional[str] = None
+    mecanicos_participantes: list[MecanicoOrdenOut] = Field(default_factory=list)
     total_piezas: Optional[Decimal] = None
     total_mano_obra: Optional[Decimal] = None
     subtotal: Optional[Decimal] = None
     iva: Optional[Decimal] = None
     total: Optional[Decimal] = None
+    motivo_cancelacion: Optional[str] = None
     detalles: list[DetalleOrdenOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime

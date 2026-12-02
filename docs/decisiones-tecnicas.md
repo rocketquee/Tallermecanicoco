@@ -112,8 +112,8 @@ no existe. En el entorno no había `bcrypt` disponible (Python sin módulos y si
 `bcryptjs` en Node), así que se optó por `crypto.scryptSync`, que es nativo.
 
 ### Decisión
-Los dos usuarios de `sql/07_datos_prueba.sql` tienen la contraseña `AutoPulse2026!`,
-guardada con el formato autocontenido:
+Los usuarios de `sql/07_datos_prueba.sql` usan contraseñas genéricas de prueba,
+guardadas con el formato autocontenido scrypt:
 
 ```
 scrypt$16384$8$1$<salt_base64>$<hash_base64>
@@ -122,14 +122,15 @@ scrypt$16384$8$1$<salt_base64>$<hash_base64>
 **Al implementar el backend se conservó scrypt**, porque `hashlib.scrypt` es nativo de
 Python/OpenSSL y no requiere dependencias extra; `app/core/security.py` verifica ese
 mismo formato. Si más adelante se migra a bcrypt/argon2, el login debe rehashear de
-forma transparente. Los hashes de prueba no se reutilizan en producción.
+forma transparente. Los hashes de prueba **NO se reutilizan en producción** — deben
+cambiarse con `backend/scripts/cambiar_passwords.py` antes de cualquier despliegue.
 
 > **Corrección al implementar el login (2026-11-15):** el hash original se había
 > generado pasando el salt en base64 **como texto**, no como bytes decodificados, así
 > que no validaba con `hashlib.scrypt`. Se regeneraron los hashes de los usuarios de
 > prueba con `app.core.security.hash_password` (salt decodificado y distinto por
-> usuario) y se actualizó `sql/07_datos_prueba.sql`. La contraseña de prueba sigue
-> siendo `AutoPulse2026!`.
+> usuario) y se actualizó `sql/07_datos_prueba.sql`. Las contraseñas de prueba son
+> genéricas y deben rotarse en producción.
 
 ### Consecuencias
 - Ventajas: datos de prueba funcionales desde hoy, sin dependencias externas.

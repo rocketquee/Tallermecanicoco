@@ -56,6 +56,18 @@ class CompraOut(BaseModel):
     detalles: list[DetalleCompraOut] = Field(default_factory=list)
 
 
+class CompraAlertaIn(BaseModel):
+    """Crea un borrador desde una alerta usando el proveedor habitual."""
+
+    refaccion_id: int = Field(..., gt=0)
+    cantidad: int = Field(..., ge=1, le=9999)
+    tipo_cambio: Optional[Decimal] = Field(
+        None, gt=0, max_digits=10, decimal_places=4
+    )
+    orden_id: Optional[int] = Field(None, gt=0)
+    fecha_estimada_llegada: Optional[date] = None
+
+
 class CompraCreateIn(BaseModel):
     """Cuerpo del modal "Registrar compra" (PRV-03, PRV-05, PRV-09).
 

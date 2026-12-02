@@ -8,6 +8,7 @@ export interface RefaccionDisponible {
   stock_minimo: number
   es_especial: boolean
   activo: boolean
+  proveedor_id: number | null
 }
 
 /** Refacción tal como la ve la vista de Inventario (Admin y Recepción). */

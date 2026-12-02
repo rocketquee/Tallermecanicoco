@@ -33,3 +33,38 @@ export async function crearCompra(payload: CompraPayload): Promise<Compra> {
   const { data } = await api.post<Compra>('/compras', payload)
   return data
 }
+
+/** Crea un borrador desde una alerta con el proveedor habitual. */
+export async function crearCompraDesdeAlerta(payload: {
+  refaccion_id: number
+  cantidad: number
+  tipo_cambio?: number
+  orden_id?: number
+  fecha_estimada_llegada?: string
+}): Promise<Compra> {
+  const { data } = await api.post<Compra>('/compras/desde-alerta', payload)
+  return data
+}
+
+async function cambiarEstadoCompra(
+  compraId: number,
+  accion: 'aprobar' | 'enviar' | 'recibir',
+): Promise<Compra> {
+  const { data } = await api.post<Compra>(`/compras/${compraId}/${accion}`)
+  return data
+}
+
+/** Aprueba un borrador; guarda usuario, fecha y bitácora. */
+export async function aprobarCompra(compraId: number): Promise<Compra> {
+  return cambiarEstadoCompra(compraId, 'aprobar')
+}
+
+/** Envía al proveedor, validando aprobación y anticipo cuando aplica. */
+export async function enviarCompra(compraId: number): Promise<Compra> {
+  return cambiarEstadoCompra(compraId, 'enviar')
+}
+
+/** Recibe mercancía y suma inventario una sola vez. */
+export async function recibirCompra(compraId: number): Promise<Compra> {
+  return cambiarEstadoCompra(compraId, 'recibir')
+}

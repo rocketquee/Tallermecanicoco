@@ -34,15 +34,19 @@ services:
       - key: DB_PORT
         sync: false
       - key: DB_USER
-        sync: false
+        value: apex_app
       - key: DB_PASSWORD
         sync: false
       - key: DB_NAME
-        value: autopulse_elite
+        value: defaultdb
       - key: DB_SSLMODE
         value: require
 
       # --- Seguridad ---
+      - key: RLS_ENABLED
+        value: "true"
+      - key: CFDI_MODO_DEMO
+        value: "true"
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: JWT_ALGORITHM
@@ -51,12 +55,12 @@ services:
         value: "480"
 
       # --- CORS ---
-      # Origen exacto del frontend en Vercel (sin barra final). Ejemplo:
-      #   https://apex-elite.vercel.app
-      # Para cubrir tambien los previews de Vercel:
+      # Origen EXACTO del frontend en Vercel (sin barra final).
+      # Ejemplo: https://apex-elite.vercel.app
+      # Para cubrir tambien previews de Vercel:
       #   https://apex-elite.vercel.app,https://*.vercel.app
-      # "*" funciona, pero deja la API abierta a cualquier origen.
-      # Cambia este valor en el panel de Render si el servicio ya existe:
-      # Environment -> CORS_ORIGINS.
+      # IMPORTANTE: NO usar "*" en produccion. Esta variable tiene sync: false
+      # para que NO quede en el repositorio; se configura en el panel de Render
+      # (Environment -> CORS_ORIGINS) al crear el servicio.
       - key: CORS_ORIGINS
-        value: "*"
+        sync: false

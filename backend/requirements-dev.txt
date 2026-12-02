@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# Cliente HTTP usado por fastapi.testclient.TestClient en las pruebas de API.
+httpx==0.29.0

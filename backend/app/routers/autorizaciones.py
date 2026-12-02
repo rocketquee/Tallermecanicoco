@@ -20,7 +20,7 @@ mantiene encendida para que la orden siga bloqueada.
 """
 
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
-from app.models import Autorizacion, Bitacora, OrdenServicio
+from app.models import Autorizacion, Bitacora, OrdenServicio, Parametro
 from app.schemas.autorizaciones import (
     AutorizacionOrdenOut,
     AutorizacionResolverIn,
@@ -49,6 +49,19 @@ router = APIRouter(
 
 _TABLA = "autorizaciones"
 _UMBRAL: Decimal = Decimal(settings.MONTO_AUTORIZACION)
+
+
+def _tolerancia(db: Session) -> Decimal:
+    valor = db.scalar(
+        select(Parametro.valor).where(
+            Parametro.clave == "tolerancia_reautorizacion",
+            Parametro.activo.is_(True),
+        )
+    )
+    try:
+        return Decimal(valor) if valor is not None else Decimal("5")
+    except (TypeError, ValueError, InvalidOperation):
+        return Decimal("5")
 
 
 def _consulta_orden():
@@ -155,7 +168,7 @@ def listar_autorizaciones(
                 OrdenServicio.activo.is_(True),
                 OrdenServicio.estado != "Cancelado",
                 or_(
-                    OrdenServicio.total >= _UMBRAL,
+                    OrdenServicio.total > _UMBRAL,
                     OrdenServicio.requiere_autorizacion.is_(True),
                 ),
             )
@@ -218,7 +231,7 @@ def resolver_autorizacion(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"La orden {orden.id} esta cancelada",
         )
-    if orden.total < _UMBRAL and not orden.requiere_autorizacion:
+    if orden.total <= _UMBRAL and not orden.requiere_autorizacion:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
@@ -236,27 +249,36 @@ def resolver_autorizacion(
         .order_by(Autorizacion.id.desc())
     ).first()
 
+    reautorizacion_pendiente = False
     if autorizacion is not None and autorizacion.fecha_aprobacion is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                f"La orden {orden.id} ya fue resuelta por "
-                f"{autorizacion.aprobado_por or 'un administrador'}; si el "
-                "monto cambio, registra una reautorizacion"
-            ),
+        limite = autorizacion.monto_orden * (
+            Decimal("1") + _tolerancia(db) / Decimal("100")
         )
+        if orden.requiere_autorizacion and orden.total > limite:
+            reautorizacion_pendiente = True
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"La orden {orden.id} ya fue resuelta por "
+                    f"{autorizacion.aprobado_por or 'un administrador'}; si el "
+                    "monto cambio, registra una reautorizacion"
+                ),
+            )
 
     # El tipo depende de por que requiere autorizacion: monto alto, saldo o
     # una reautorizacion sobre una solicitud previa sin resolver.
     tipo: TipoAutorizacion
-    if orden.total >= _UMBRAL:
+    if reautorizacion_pendiente:
+        tipo = "Reautorizacion"
+    elif orden.total > _UMBRAL:
         tipo = "Monto_Alto"
     elif autorizacion is not None:
         tipo = "Reautorizacion"
     else:
         tipo = "Saldo_Pendiente"
 
-    if autorizacion is None:
+    if autorizacion is None or reautorizacion_pendiente:
         autorizacion = Autorizacion(
             orden_id=orden.id,
             tipo=tipo,

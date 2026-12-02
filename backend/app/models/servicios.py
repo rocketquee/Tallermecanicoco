@@ -1,4 +1,4 @@
-"""Modelo de la tabla servicios (ORD-10).
+"""Modelo de la tabla servicios (ORD-10 + Bloque 12 premium).
 
 Refleja exactamente el DDL de sql/01_catalogos.sql.
 """
@@ -13,7 +13,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.models.citas import Cita
     from app.models.detalle_orden import DetalleOrden
+    from app.models.recordatorios_mantenimiento import RecordatorioMantenimiento
 
 
 class Servicio(Base):
@@ -23,7 +25,7 @@ class Servicio(Base):
     __table_args__ = (
         Index("idx_servicios_nombre", "nombre"),
         {
-            "comment": "Catálogo de servicios y mano de obra (ORD-10)",
+            "comment": "Catálogo de servicios y mano de obra (ORD-10 + citas/recordatorios premium)",
         },
     )
 
@@ -36,6 +38,8 @@ class Servicio(Base):
         Numeric(12, 2), nullable=False, server_default=text("0.00")
     )
     duracion_estimada_horas: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    clave_prod_serv: Mapped[str | None] = mapped_column(String(8))
+    clave_unidad: Mapped[str | None] = mapped_column(String(3))
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
@@ -50,6 +54,12 @@ class Servicio(Base):
     )
 
     detalles_orden: Mapped[list["DetalleOrden"]] = relationship(
+        back_populates="servicio"
+    )
+
+    # Bloque 12: citas y recordatorios de mantenimiento
+    citas: Mapped[list["Cita"]] = relationship(back_populates="servicio")
+    recordatorios: Mapped[list["RecordatorioMantenimiento"]] = relationship(
         back_populates="servicio"
     )
 

@@ -1,5 +1,5 @@
 import api from './api'
-import type { ServicioDisponible } from '../types/servicios'
+import type { ServicioAdmin, ServicioDisponible, ServicioPayload, ServicioUpdatePayload } from '../types/servicios'
 
 export interface FiltrosServicios {
   busqueda?: string
@@ -16,5 +16,23 @@ export async function listarServicios(
   const { data } = await api.get<ServicioDisponible[]>('/servicios', {
     params: { limit: 200, ...filtros },
   })
+  return data
+}
+
+export async function listarServiciosAdmin(): Promise<ServicioAdmin[]> {
+  const { data } = await api.get<ServicioAdmin[]>('/servicios/admin')
+  return data
+}
+
+export async function crearServicio(payload: ServicioPayload): Promise<ServicioAdmin> {
+  const { data } = await api.post<ServicioAdmin>('/servicios', payload)
+  return data
+}
+
+export async function actualizarServicio(
+  servicioId: number,
+  payload: ServicioUpdatePayload,
+): Promise<ServicioAdmin> {
+  const { data } = await api.put<ServicioAdmin>(`/servicios/${servicioId}`, payload)
   return data
 }

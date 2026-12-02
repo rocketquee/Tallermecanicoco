@@ -7,7 +7,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './auth-context'
-import { iniciarSesion, obtenerUsuarioActual } from '../services/auth'
+import { cerrarSesionServidor, iniciarSesion, obtenerUsuarioActual } from '../services/auth'
 import {
   cerrarSesion,
   guardarSesion,
@@ -79,9 +79,13 @@ export function AuthProvider({ children }: Props) {
     [],
   )
 
-  const logout = useCallback(() => {
-    cerrarSesion()
-    setUsuario(null)
+  const logout = useCallback(async () => {
+    try {
+      await cerrarSesionServidor()
+    } finally {
+      cerrarSesion()
+      setUsuario(null)
+    }
   }, [])
 
   const value = useMemo(

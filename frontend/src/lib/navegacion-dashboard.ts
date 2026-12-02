@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Boxes,
+  Calendar,
   CarFront,
   ClipboardList,
   CreditCard,
@@ -83,9 +84,27 @@ export const NAVEGACION_DASHBOARD: ItemNavegacion[] = [
     roles: ['Administrador', 'Recepcion'],
   },
   {
+    etiqueta: 'Citas',
+    ruta: '/citas',
+    icono: Calendar,
+    roles: ['Administrador', 'Recepcion'],
+  },
+  {
     etiqueta: 'Reportes',
     ruta: '/reportes',
     icono: BarChart3,
+    roles: ['Administrador'],
+  },
+  {
+    etiqueta: 'Auditoría',
+    ruta: '/auditoria',
+    icono: ShieldCheck,
+    roles: ['Administrador'],
+  },
+  {
+    etiqueta: 'Catálogos',
+    ruta: '/catalogos',
+    icono: Boxes,
     roles: ['Administrador'],
   },
   {

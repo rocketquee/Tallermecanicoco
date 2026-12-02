@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { KeyRound, RefreshCw, ShieldCheck, X } from 'lucide-react'
+import { KeyRound, Pencil, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react'
 import { Boton } from '../../components/ui/Boton'
 import { CampoTexto } from '../../components/formularios/CampoTexto'
 import { clasesBoton } from '../../components/ui/estilosBoton'
@@ -14,6 +14,7 @@ import { mensajeDeError } from '../../services/errores'
 import { listarUsuarios, restablecerPassword } from '../../services/usuarios'
 import type { RolUsuario } from '../../types/auth'
 import type { UsuarioSistema } from '../../types/usuarios'
+import { UsuarioModal } from './UsuarioModal'
 
 const ESTILO_ROL: Record<RolUsuario, string> = {
   Administrador:
@@ -76,6 +77,8 @@ export function Configuracion() {
   const [confirmar, setConfirmar] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [errorModal, setErrorModal] = useState<string | null>(null)
+  const [creandoUsuario, setCreandoUsuario] = useState(false)
+  const [editandoUsuario, setEditandoUsuario] = useState<UsuarioSistema | null>(null)
 
   useEffect(() => {
     if (!esAdministrador) {
@@ -169,14 +172,20 @@ export function Configuracion() {
         titulo="Configuración"
         descripcion="Administra las cuentas del taller y restablece contraseñas cuando sea necesario."
         acciones={
-          <Boton
-            variante="secundario"
-            onClick={() => setRecarga((valor) => valor + 1)}
-            disabled={cargando}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Actualizar
-          </Boton>
+          <>
+            <Boton onClick={() => setCreandoUsuario(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Nuevo usuario
+            </Boton>
+            <Boton
+              variante="secundario"
+              onClick={() => setRecarga((valor) => valor + 1)}
+              disabled={cargando}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Actualizar
+            </Boton>
+          </>
         }
       />
 
@@ -286,14 +295,24 @@ export function Configuracion() {
                     </td>
 
                     <td className="px-4 py-4 text-right sm:px-5">
-                      <Boton
-                        variante="secundario"
-                        className="px-3 py-1.5 text-[11px]"
-                        onClick={() => abrirModal(usuarioSistema)}
-                      >
-                        <KeyRound className="h-3.5 w-3.5" />
-                        Restablecer contraseña
-                      </Boton>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Boton
+                          variante="secundario"
+                          className="px-3 py-1.5 text-[11px]"
+                          onClick={() => setEditandoUsuario(usuarioSistema)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar
+                        </Boton>
+                        <Boton
+                          variante="secundario"
+                          className="px-3 py-1.5 text-[11px]"
+                          onClick={() => abrirModal(usuarioSistema)}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          Restablecer contraseña
+                        </Boton>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -309,6 +328,29 @@ export function Configuracion() {
           </p>
         )}
       </Panel>
+
+      {creandoUsuario && (
+        <UsuarioModal
+          onCerrar={() => setCreandoUsuario(false)}
+          onGuardado={(texto) => {
+            setCreandoUsuario(false)
+            setMensaje(texto)
+            setRecarga((valor) => valor + 1)
+          }}
+        />
+      )}
+
+      {editandoUsuario && (
+        <UsuarioModal
+          usuario={editandoUsuario}
+          onCerrar={() => setEditandoUsuario(null)}
+          onGuardado={(texto) => {
+            setEditandoUsuario(null)
+            setMensaje(texto)
+            setRecarga((valor) => valor + 1)
+          }}
+        />
+      )}
 
       {seleccionado && (
         <div

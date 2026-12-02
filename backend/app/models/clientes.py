@@ -20,7 +20,9 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     # Solo para el chequeo de tipos; el mapper resuelve "Vehiculo" por nombre.
+    from app.models.citas import Cita
     from app.models.ordenes_servicio import OrdenServicio
+    from app.models.prestamos_cortesia import PrestamoCortesia
     from app.models.vehiculos import Vehiculo
 
 
@@ -33,7 +35,7 @@ class Cliente(Base):
         Index("idx_clientes_categoria", "categoria"),
         Index("idx_clientes_confidencial", "confidencial"),
         {
-            "comment": "Clientes del taller, incluidos VIP y confidenciales (CLI-01 a CLI-06)",
+            "comment": "Clientes del taller, incluidos VIP y confidenciales (CLI-01 a CLI-06 + premium)",
         },
     )
 
@@ -82,6 +84,11 @@ class Cliente(Base):
     vehiculos: Mapped[list["Vehiculo"]] = relationship(back_populates="cliente")
     # 1 cliente -> N órdenes de servicio
     ordenes: Mapped[list["OrdenServicio"]] = relationship(back_populates="cliente")
+    # Bloque 12: citas y préstamos de cortesía
+    citas: Mapped[list["Cita"]] = relationship(back_populates="cliente")
+    prestamos_cortesia: Mapped[list["PrestamoCortesia"]] = relationship(
+        back_populates="cliente"
+    )
 
     def __repr__(self) -> str:
         return (

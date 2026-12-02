@@ -13,12 +13,12 @@ aprobacion del Administrador. El flujo Aprobada -> Enviada -> Recibida (con
 entrada de inventario) queda para el siguiente bloque.
 """
 
-from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from datetime import date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
@@ -29,11 +29,15 @@ from app.models import (
     Bitacora,
     Compra,
     DetalleCompra,
+    MovimientoInventario,
     OrdenServicio,
+    Pago,
+    Parametro,
     Proveedor,
     Refaccion,
 )
 from app.schemas.compras import (
+    CompraAlertaIn,
     CompraCreateIn,
     CompraOut,
     DetalleCompraOut,
@@ -148,6 +152,59 @@ def listar_compras(
     return [_compra_out(compra) for compra in db.scalars(stmt)]
 
 
+@router.post(
+    "/desde-alerta",
+    response_model=CompraOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear borrador desde una alerta de stock",
+)
+def crear_compra_desde_alerta(
+    payload: CompraAlertaIn,
+    response: Response,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> CompraOut:
+    """Usa el proveedor habitual de una refacción bajo su mínimo (PRV-06)."""
+    refaccion = db.get(Refaccion, payload.refaccion_id)
+    if refaccion is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Refaccion {payload.refaccion_id} no encontrada",
+        )
+    if not refaccion.activo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La refacción está dada de baja",
+        )
+    if refaccion.stock_actual > refaccion.stock_minimo:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"La refacción no está en alerta: stock {refaccion.stock_actual} "
+                f"con mínimo {refaccion.stock_minimo}"
+            ),
+        )
+    if refaccion.proveedor_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Asigna un proveedor habitual antes de generar la compra",
+        )
+
+    return crear_compra(
+        CompraCreateIn(
+            proveedor_id=refaccion.proveedor_id,
+            refaccion_id=refaccion.id,
+            cantidad=payload.cantidad,
+            tipo_cambio=payload.tipo_cambio,
+            orden_id=payload.orden_id,
+            fecha_estimada_llegada=payload.fecha_estimada_llegada,
+        ),
+        response,
+        usuario,
+        db,
+    )
+
+
 @router.get(
     "/{compra_id}",
     response_model=CompraOut,
@@ -216,6 +273,11 @@ def crear_compra(
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"La orden {orden.id} esta dada de baja",
+            )
+        if orden.requiere_autorizacion:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"La orden {orden.id} requiere autorización antes de comprar piezas",
             )
 
     # PRV-09: la compra se guarda en la moneda del proveedor. Si no es MXN,
@@ -301,4 +363,208 @@ def crear_compra(
     response.headers["Location"] = (
         f"{settings.API_V1_PREFIX}/compras/{compra.id}"
     )
+    return _compra_out(compra)
+
+
+def _compra_bloqueada(db: Session, compra_id: int) -> Compra:
+    """Obtiene y bloquea una compra para cambiar su estado."""
+    compra = db.scalars(
+        _consulta_base()
+        .where(Compra.id == compra_id)
+        .with_for_update()
+    ).first()
+    if compra is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Compra {compra_id} no encontrada",
+        )
+    if not compra.activo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"La compra {compra_id} esta dada de baja",
+        )
+    return compra
+
+
+def _guardar_cambio(db: Session, detalle_error: str) -> None:
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=detalle_error,
+        ) from exc
+
+
+def _umbral_piezas_caras(db: Session) -> Decimal:
+    valor = db.scalar(
+        select(Parametro.valor).where(
+            Parametro.clave == "umbral_piezas_caras",
+            Parametro.activo.is_(True),
+        )
+    )
+    try:
+        return Decimal(valor) if valor is not None else Decimal("25000")
+    except (TypeError, ValueError, InvalidOperation):
+        return Decimal("25000")
+
+
+def _validar_anticipo_compra(db: Session, compra: Compra) -> None:
+    """Exige 50% de anticipo cuando la orden tiene piezas caras (PRV-07)."""
+    if compra.orden_id is None:
+        return
+    orden = db.get(OrdenServicio, compra.orden_id)
+    if orden is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"La orden {compra.orden_id} ligada a la compra no existe",
+        )
+
+    total_piezas = Decimal(orden.total_piezas or 0)
+    if total_piezas <= _umbral_piezas_caras(db):
+        return
+
+    anticipo_requerido = (total_piezas * Decimal("0.50")).quantize(
+        _CENTAVO, rounding=ROUND_HALF_UP
+    )
+    anticipo_registrado = db.scalar(
+        select(func.coalesce(func.sum(Pago.monto), 0)).where(
+            Pago.orden_id == orden.id,
+            Pago.tipo == "Anticipo",
+            Pago.activo.is_(True),
+        )
+    ) or Decimal("0.00")
+    if Decimal(anticipo_registrado) < anticipo_requerido:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"La orden {orden.id} requiere un anticipo de "
+                f"{anticipo_requerido} MXN (50% de las piezas) antes de enviar "
+                f"la compra. Registrado: {anticipo_registrado} MXN"
+            ),
+        )
+
+
+@router.post(
+    "/{compra_id}/aprobar",
+    response_model=CompraOut,
+    summary="Aprobar orden de compra",
+)
+def aprobar_compra(
+    compra_id: int,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> CompraOut:
+    compra = _compra_bloqueada(db, compra_id)
+    if compra.estado != "Borrador":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"La compra ya esta en estado {compra.estado}",
+        )
+
+    compra.estado = "Aprobada"
+    compra.aprobado_por = usuario.nombre
+    compra.fecha_aprobacion = datetime.now()
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada=_TABLA,
+            registro_id=compra.id,
+            accion="Autorizacion",
+            detalle=f"Compra {compra.id} aprobada por {usuario.nombre}",
+        )
+    )
+    _guardar_cambio(db, "No se pudo aprobar la compra")
+    db.refresh(compra)
+    return _compra_out(compra)
+
+
+@router.post(
+    "/{compra_id}/enviar",
+    response_model=CompraOut,
+    summary="Enviar orden de compra al proveedor",
+)
+def enviar_compra(
+    compra_id: int,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> CompraOut:
+    compra = _compra_bloqueada(db, compra_id)
+    if compra.estado != "Aprobada":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Solo se puede enviar una compra previamente aprobada",
+        )
+    _validar_anticipo_compra(db, compra)
+
+    compra.estado = "Enviada"
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada=_TABLA,
+            registro_id=compra.id,
+            accion="Actualizacion",
+            detalle=f"Compra {compra.id} enviada al proveedor por {usuario.nombre}",
+        )
+    )
+    _guardar_cambio(db, "No se pudo enviar la compra")
+    db.refresh(compra)
+    return _compra_out(compra)
+
+
+@router.post(
+    "/{compra_id}/recibir",
+    response_model=CompraOut,
+    summary="Recibir compra y aumentar inventario",
+)
+def recibir_compra(
+    compra_id: int,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> CompraOut:
+    compra = _compra_bloqueada(db, compra_id)
+    if compra.estado != "Enviada":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Solo se puede recibir una compra enviada al proveedor",
+        )
+
+    # Bloqueo por id para evitar dobles altas y mantener locks deterministas.
+    for detalle in sorted(compra.detalles, key=lambda linea: linea.refaccion_id):
+        if not detalle.activo:
+            continue
+        refaccion = db.scalars(
+            select(Refaccion)
+            .where(Refaccion.id == detalle.refaccion_id)
+            .with_for_update()
+        ).first()
+        if refaccion is None or not refaccion.activo:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"La refaccion {detalle.refaccion_id} no esta vigente",
+            )
+        refaccion.stock_actual += detalle.cantidad
+        db.add(
+            MovimientoInventario(
+                refaccion_id=refaccion.id,
+                tipo="Entrada",
+                cantidad=detalle.cantidad,
+                motivo=f"Recepcion de la compra {compra.id}",
+                usuario=usuario.nombre,
+            )
+        )
+
+    compra.estado = "Recibida"
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada=_TABLA,
+            registro_id=compra.id,
+            accion="Actualizacion",
+            detalle=f"Compra {compra.id} recibida; inventario actualizado",
+        )
+    )
+    _guardar_cambio(db, "No se pudo recibir la compra")
+    db.refresh(compra)
     return _compra_out(compra)

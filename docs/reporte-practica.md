@@ -1345,8 +1345,7 @@ mal un permiso. Los permisos están en el código, se prueban con el código y s
 
 ### 5.2 Usuarios de prueba
 
-`sql/07_datos_prueba.sql` crea tres cuentas. Todas comparten la contraseña **`AutoPulse2026!`**
-(hash scrypt con salt propio por usuario).
+`sql/07_datos_prueba.sql` crea tres cuentas de ejemplo con contraseñas genéricas.
 
 | Usuario | Correo | Rol | Qué demuestra |
 |---|---|---|---|
@@ -1354,8 +1353,9 @@ mal un permiso. Los permisos están en el código, se prueban con el código y s
 | **Ana Torres** | `ana.torres@pizarrogarage.mx` | Recepción | Opera clientes, vehículos, órdenes e inventario; no ve finanzas ni configuración. |
 | **Luis Ramírez** | `luis.ramirez@pizarrogarage.mx` | Mecánico | Solo sus órdenes, placas y trabajo; sin precios ni nombres confidenciales. |
 
-En producción, estas contraseñas deben cambiarse desde **Configuración → Usuarios → Restablecer
-contraseña**.
+> **IMPORTANTE**: En producción **DEBES cambiar todas las contraseñas** antes de exponer el sistema.
+> Usa el script `backend/scripts/cambiar_passwords.py` que genera hashes scrypt seguros
+> y registra el cambio en bitácora, o restablece desde **Configuración → Usuarios** (solo Administrador).
 
 ### 5.3 Matriz de permisos por endpoint
 
@@ -1530,7 +1530,8 @@ rutinas SQL se detallan en **`docs/guia-capturas-ingenieria.md`**.
    ```
 
 4. Abrir `http://localhost:5173` en una ventana de incógnito.
-5. Usar la contraseña `AutoPulse2026!` para los tres usuarios.
+5. Iniciar sesión con cualquiera de los tres usuarios de prueba. **Nota**: en producción
+   debes cambiar las contraseñas con `python backend/scripts/cambiar_passwords.py`.
 
 **Datos de ejemplo esperados:**
 

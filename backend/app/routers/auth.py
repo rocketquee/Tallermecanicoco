@@ -15,17 +15,24 @@ incorrecta" (mismo 401 y mismo costo de scrypt) para no permitir enumeracion
 de cuentas. Falta agregar rate limiting cuando haya infraestructura de proxy.
 """
 
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import UsuarioActual
-from app.core.security import HASH_FICTICIO, crear_token_acceso, verify_password
-from app.models import Usuario
+from app.core.deps import UsuarioActual, oauth2_scheme
+from app.core.security import (
+    HASH_FICTICIO,
+    crear_token_acceso,
+    decodificar_token,
+    verify_password,
+)
+from app.models import Bitacora, TokenRevocado, Usuario
 from app.schemas.auth import LoginRequest, TokenOut, UsuarioSesion
 
 router = APIRouter(tags=["Autenticacion"])
@@ -103,3 +110,45 @@ def iniciar_sesion_form(
 )
 def usuario_actual(usuario: UsuarioActual) -> Usuario:
     return usuario
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def cerrar_sesion(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> None:
+    """Revoca el JWT actual antes de su expiración natural."""
+    payload = decodificar_token(token)
+    jti = payload.get("jti")
+    if not jti:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Este token anterior no admite revocación; vuelve a iniciar sesión",
+        )
+    expira = datetime.fromtimestamp(payload["exp"], tz=timezone.utc).replace(tzinfo=None)
+    db.add(
+        TokenRevocado(
+            jti=jti,
+            usuario_id=usuario.id,
+            motivo="Cierre de sesión",
+            expires_at=expira,
+        )
+    )
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada="tokens_revocados",
+            registro_id=usuario.id,
+            accion="Actualizacion",
+            detalle=f"Token {jti} revocado por cierre de sesión",
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError:
+        # Reintentar el mismo logout es idempotente.
+        db.rollback()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="No se pudo revocar el token") from exc

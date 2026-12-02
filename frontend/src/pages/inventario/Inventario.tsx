@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  ShoppingCart,
   Trash2,
 } from 'lucide-react'
 import { Boton } from '../../components/ui/Boton'
@@ -20,7 +21,10 @@ import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { mensajeDeError } from '../../services/errores'
 import { listarInventario } from '../../services/refacciones'
+import { listarProveedores } from '../../services/proveedores'
 import type { RefaccionInventario } from '../../types/inventario'
+import type { Proveedor } from '../../types/proveedores'
+import { RegistrarCompraModal } from '../proveedores/RegistrarCompraModal'
 import { BajaRefaccionModal } from './BajaRefaccionModal'
 import { NuevaRefaccionModal } from './NuevaRefaccionModal'
 import { SurtirInventarioModal } from './SurtirInventarioModal'
@@ -97,6 +101,15 @@ export function Inventario() {
     useState<RefaccionInventario | null>(null)
   const [creando, setCreando] = useState(false)
   const [baja, setBaja] = useState<RefaccionInventario | null>(null)
+  const [compraAlerta, setCompraAlerta] = useState<RefaccionInventario | null>(null)
+  const [proveedores, setProveedores] = useState<Proveedor[]>([])
+
+  useEffect(() => {
+    if (usuario?.rol !== 'Administrador') return
+    listarProveedores({ limit: 200 })
+      .then(setProveedores)
+      .catch(() => setProveedores([]))
+  }, [usuario?.rol])
 
   useEffect(() => {
     if (!puedeGestionar) {
@@ -406,6 +419,18 @@ export function Inventario() {
 
                       <td className="px-4 py-4 text-right sm:px-5">
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {critica && usuario?.rol === 'Administrador' && (
+                            <Boton
+                              variante="secundario"
+                              onClick={() => setCompraAlerta(refaccion)}
+                              className="min-h-9 px-3 py-1.5 text-[11px]"
+                              title="Crear orden de compra desde la alerta"
+                              aria-label={`Comprar ${refaccion.nombre}`}
+                            >
+                              <ShoppingCart className="h-3.5 w-3.5" />
+                              Comprar
+                            </Boton>
+                          )}
                           <Boton
                             variante="secundario"
                             onClick={() => setSeleccionada(refaccion)}
@@ -462,6 +487,18 @@ export function Inventario() {
           onGuardado={(texto) => {
             setRecarga((valor) => valor + 1)
             setCreando(false)
+            setMensaje(texto)
+          }}
+        />
+      )}
+
+      {compraAlerta && (
+        <RegistrarCompraModal
+          proveedores={proveedores}
+          refaccionInicial={compraAlerta}
+          onCerrar={() => setCompraAlerta(null)}
+          onGuardado={(texto) => {
+            setCompraAlerta(null)
             setMensaje(texto)
           }}
         />

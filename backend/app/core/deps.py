@@ -11,12 +11,13 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import TokenInvalido, decodificar_token
-from app.models import Usuario
+from app.models import TokenRevocado, Usuario
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_PREFIX}/login/token",
@@ -53,9 +54,27 @@ def get_current_user(
     except (KeyError, TypeError, ValueError) as exc:
         raise _CREDENCIALES_INVALIDAS from exc
 
+    jti = payload.get("jti")
+    if jti and db.scalar(
+        select(TokenRevocado.jti).where(TokenRevocado.jti == jti)
+    ):
+        raise _CREDENCIALES_INVALIDAS
+
     usuario = db.get(Usuario, usuario_id)
     if usuario is None or not usuario.activo:
         raise _CREDENCIALES_INVALIDAS
+
+    if settings.RLS_ENABLED:
+        db.execute(
+            text(
+                "SELECT set_config('app.rol', :rol, true), "
+                "set_config('app.mecanico_id', :mecanico_id, true)"
+            ),
+            {
+                "rol": usuario.rol,
+                "mecanico_id": str(usuario.mecanico_id or ""),
+            },
+        )
     return usuario
 
 

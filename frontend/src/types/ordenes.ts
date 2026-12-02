@@ -24,6 +24,7 @@ export interface Orden {
   mecanico_nombre: string | null
   /** El backend lo devuelve como texto decimal; es null para el rol Mecanico. */
   total: string | null
+  motivo_cancelacion: string | null
   created_at: string
   updated_at: string
   activo: boolean
@@ -76,6 +77,11 @@ export interface DetalleOrdenLinea {
   importe: string | null
 }
 
+export interface MecanicoOrden {
+  id: number
+  nombre: string
+}
+
 /** Respuesta completa de GET /api/v1/ordenes/{id}. */
 export interface OrdenDetalle {
   id: number
@@ -86,11 +92,13 @@ export interface OrdenDetalle {
   vehiculo: VehiculoOrden
   mecanico_id: number | null
   mecanico_nombre: string | null
+  mecanicos_participantes: MecanicoOrden[]
   total_piezas: string | null
   total_mano_obra: string | null
   subtotal: string | null
   iva: string | null
   total: string | null
+  motivo_cancelacion: string | null
   detalles: DetalleOrdenLinea[]
   created_at: string
   updated_at: string

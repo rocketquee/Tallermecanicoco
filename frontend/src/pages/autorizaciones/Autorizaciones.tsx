@@ -120,7 +120,7 @@ export function Autorizaciones() {
     return () => window.clearTimeout(temporizador)
   }, [aviso])
 
-  const items = datos?.items ?? []
+  const items = useMemo(() => datos?.items ?? [], [datos])
 
   const conteos = useMemo(
     () => ({

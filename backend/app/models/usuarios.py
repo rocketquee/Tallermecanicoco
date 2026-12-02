@@ -1,4 +1,4 @@
-"""Modelo de la tabla usuarios (SEG-01 a SEG-04).
+"""Modelo de la tabla usuarios (SEG-01 a SEG-04 + Bloque 12 premium).
 
 Refleja exactamente el DDL de sql/06_seguridad.sql.
 
@@ -32,8 +32,14 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.bitacora import Bitacora
+    from app.models.citas import Cita
+    from app.models.danos_vehiculo import DanoVehiculo
+    from app.models.fotos_vehiculo import FotoVehiculo
     from app.models.historial_etapas import HistorialEtapa
+    from app.models.inspecciones import Inspeccion
     from app.models.mecanicos import Mecanico
+    from app.models.notas_orden import NotaOrden
+    from app.models.prestamos_cortesia import PrestamoCortesia
 
 
 class Usuario(Base):
@@ -45,7 +51,7 @@ class Usuario(Base):
         Index("idx_usuarios_rol", "rol"),
         Index("idx_usuarios_mecanico", "mecanico_id"),
         {
-            "comment": "Usuarios del sistema con roles Administrador, Recepcion y Mecanico (SEG-01 a SEG-04)",
+            "comment": "Usuarios del sistema con roles Administrador, Recepcion y Mecanico (SEG-01 a SEG-04 + premium)",
         },
     )
 
@@ -86,6 +92,27 @@ class Usuario(Base):
     historial_etapas: Mapped[list["HistorialEtapa"]] = relationship(
         back_populates="usuario"
     )
+
+    # Bloque 12: relaciones premium (usuario que crea/registra)
+    citas_creadas: Mapped[list["Cita"]] = relationship(
+        foreign_keys="Cita.creada_por", back_populates="creador"
+    )
+    inspecciones_realizadas: Mapped[list["Inspeccion"]] = relationship(
+        foreign_keys="Inspeccion.realizada_por", back_populates="usuario"
+    )
+    fotos_subidas: Mapped[list["FotoVehiculo"]] = relationship(
+        foreign_keys="FotoVehiculo.subida_por", back_populates="usuario_subida"
+    )
+    danos_registrados: Mapped[list["DanoVehiculo"]] = relationship(
+        foreign_keys="DanoVehiculo.registrado_por", back_populates="usuario"
+    )
+    prestamos_entregados: Mapped[list["PrestamoCortesia"]] = relationship(
+        foreign_keys="PrestamoCortesia.entregado_por", back_populates="usuario_entregado"
+    )
+    prestamos_recibidos: Mapped[list["PrestamoCortesia"]] = relationship(
+        foreign_keys="PrestamoCortesia.recibido_por", back_populates="usuario_recibido"
+    )
+    notas_orden: Mapped[list["NotaOrden"]] = relationship(back_populates="usuario")
 
     def __repr__(self) -> str:
         return (

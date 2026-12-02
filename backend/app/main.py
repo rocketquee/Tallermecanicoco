@@ -10,17 +10,32 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import engine, get_db
+from app.core.rate_limit import RateLimitMiddleware, login_limiter
 from app.routers import (
     auth,
+    auditoria,
     autorizaciones,
+    catalogo,
+    citas,
     clientes,
     compras,
     dashboard,
+    dashboard_premium,
+    danos,
+    facturacion,
+    fotos,
+    inspecciones,
+    mecanicos,
+    notas,
     ordenes,
     pagos,
+    parametros,
+    polizas,
     proveedores,
     refacciones,
+    reportes,
     servicios,
+    tiempos,
     usuarios,
     vehiculos,
 )
@@ -58,6 +73,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Rate limiting para login (5 intentos / 15 min por IP+email)
+# Se aplica ANTES que CORS para bloquear temprano
+app.add_middleware(
+    RateLimitMiddleware,
+    limiter=login_limiter,
+    rutas=["/api/v1/login", "/api/v1/login/token"],
+)
+
 # El frontend (Vercel) llama a esta API desde otro origen. CORS_ORIGINS define
 # los origenes exactos permitidos y CORS_ORIGIN_REGEX cubre los comodines
 # (por ejemplo https://*.vercel.app para previews). Se declaran metodos y
@@ -78,17 +101,31 @@ app.add_middleware(
 # Modulos de la API. Cada router define su prefijo corto (/clientes) y aqui
 # se le antepone /api/v1.
 app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
+app.include_router(auditoria.router, prefix=settings.API_V1_PREFIX)
 app.include_router(dashboard.router, prefix=settings.API_V1_PREFIX)
+app.include_router(dashboard_premium.router, prefix=settings.API_V1_PREFIX)
 app.include_router(clientes.router, prefix=settings.API_V1_PREFIX)
 app.include_router(vehiculos.router, prefix=settings.API_V1_PREFIX)
 app.include_router(ordenes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(inspecciones.router, prefix=settings.API_V1_PREFIX)
+app.include_router(fotos.router, prefix=settings.API_V1_PREFIX)
+app.include_router(danos.router, prefix=settings.API_V1_PREFIX)
+app.include_router(tiempos.router, prefix=settings.API_V1_PREFIX)
+app.include_router(notas.router, prefix=settings.API_V1_PREFIX)
 app.include_router(refacciones.router, prefix=settings.API_V1_PREFIX)
 app.include_router(servicios.router, prefix=settings.API_V1_PREFIX)
+app.include_router(mecanicos.router, prefix=settings.API_V1_PREFIX)
 app.include_router(usuarios.router, prefix=settings.API_V1_PREFIX)
 app.include_router(proveedores.router, prefix=settings.API_V1_PREFIX)
 app.include_router(compras.router, prefix=settings.API_V1_PREFIX)
 app.include_router(pagos.router, prefix=settings.API_V1_PREFIX)
+app.include_router(parametros.router, prefix=settings.API_V1_PREFIX)
+app.include_router(polizas.router, prefix=settings.API_V1_PREFIX)
+app.include_router(facturacion.router, prefix=settings.API_V1_PREFIX)
 app.include_router(autorizaciones.router, prefix=settings.API_V1_PREFIX)
+app.include_router(reportes.router, prefix=settings.API_V1_PREFIX)
+app.include_router(catalogo.router, prefix=settings.API_V1_PREFIX)
+app.include_router(citas.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/", tags=["inicio"])

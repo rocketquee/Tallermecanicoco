@@ -5,9 +5,7 @@ import { RutaPorRol } from './components/layout/RutaPorRol'
 import { RutaProtegida } from './components/layout/RutaProtegida'
 import { AuthProvider } from './context/AuthContext'
 import { Login } from './pages/login/Login'
-import { ModuloProximamente } from './pages/sistema/ModuloProximamente'
 import { NoEncontrada } from './pages/sistema/NoEncontrada'
-import type { RolUsuario } from './types/auth'
 
 /*
  * Cada pantalla se descarga en su propio chunk al abrir la ruta. La entrada
@@ -82,38 +80,56 @@ const Pagos = lazy(() =>
     default: modulo.Pagos,
   })),
 )
+const Facturacion = lazy(() =>
+  import('./pages/facturacion/Facturacion').then((modulo) => ({
+    default: modulo.Facturacion,
+  })),
+)
+const Auditoria = lazy(() =>
+  import('./pages/auditoria/Auditoria').then((modulo) => ({
+    default: modulo.Auditoria,
+  })),
+)
+const Catalogos = lazy(() =>
+  import('./pages/catalogos/Catalogos').then((modulo) => ({
+    default: modulo.Catalogos,
+  })),
+)
 const Configuracion = lazy(() =>
   import('./pages/configuracion/Configuracion').then((modulo) => ({
     default: modulo.Configuracion,
   })),
 )
-
-/**
- * Módulos que todavía no tienen pantalla propia. Todos comparten la misma
- * vista vacía para conservar el fondo, la tipografía y los tokens del panel.
- * `roles` replica los permisos del menú lateral para que la ruta no quede
- * accesible escribiendo la URL a mano.
- */
-const MODULOS_EN_CONSTRUCCION: ReadonlyArray<{
-  ruta: string
-  titulo: string
-  descripcion: string
-  roles: RolUsuario[]
-}> = [
-  {
-    ruta: '/facturacion',
-    titulo: 'Facturación',
-    descripcion: 'Comprobantes fiscales, datos del emisor y cancelaciones.',
-    roles: ['Administrador'],
-  },
-  {
-    ruta: '/reportes',
-    titulo: 'Reportes',
-    descripcion:
-      'Indicadores del taller, carga de trabajo y desempeño por mecánico.',
-    roles: ['Administrador'],
-  },
-]
+const Citas = lazy(() =>
+  import('./pages/citas/Citas').then((modulo) => ({
+    default: modulo.Citas,
+  })),
+)
+const DashboardPremium = lazy(() =>
+  import('./pages/dashboard/DashboardPremium').then((modulo) => ({
+    default: modulo.DashboardPremium,
+  })),
+)
+const Ficha360 = lazy(() =>
+  import('./pages/dashboard/Ficha360').then((modulo) => ({
+    default: modulo.Ficha360,
+  })),
+)
+const AutosCortesia = lazy(() =>
+  import('./pages/dashboard/AutosCortesia').then((modulo) => ({
+    default: modulo.AutosCortesia,
+  })),
+)
+const Recordatorios = lazy(() =>
+  import('./pages/dashboard/Recordatorios').then((modulo) => ({
+    default: modulo.Recordatorios,
+  })),
+)
+const Reportes = lazy(() =>
+  import('./pages/dashboard/Reportes').then((modulo) => ({
+    default: modulo.Reportes,
+  })),
+)
 
 export default function App() {
   return (
@@ -140,29 +156,22 @@ export default function App() {
                 <Route path="/ordenes/nuevo" element={<NuevaOrden />} />
                 <Route path="/proveedores" element={<Proveedores />} />
                 <Route path="/autorizaciones" element={<Autorizaciones />} />
+                <Route path="/citas" element={<Citas />} />
               </Route>
 
               {/* Rutas exclusivas del Administrador. */}
               <Route element={<RutaPorRol roles={['Administrador']} />}>
                 <Route path="/pagos" element={<Pagos />} />
+                <Route path="/facturacion" element={<Facturacion />} />
+                <Route path="/catalogos" element={<Catalogos />} />
+                <Route path="/auditoria" element={<Auditoria />} />
                 <Route path="/configuracion" element={<Configuracion />} />
+                <Route path="/dashboard/premium" element={<DashboardPremium />} />
+                <Route path="/dashboard/ficha360/:tipo/:id" element={<Ficha360 />} />
+                <Route path="/dashboard/autos-cortesia" element={<AutosCortesia />} />
+                <Route path="/dashboard/recordatorios" element={<Recordatorios />} />
+                <Route path="/reportes" element={<Reportes />} />
               </Route>
-
-              {MODULOS_EN_CONSTRUCCION.map(
-                ({ ruta, titulo, descripcion, roles }) => (
-                  <Route key={ruta} element={<RutaPorRol roles={roles} />}>
-                    <Route
-                      path={ruta}
-                      element={
-                        <ModuloProximamente
-                          titulo={titulo}
-                          descripcion={descripcion}
-                        />
-                      }
-                    />
-                  </Route>
-                ),
-              )}
 
               <Route path="*" element={<NoEncontrada />} />
             </Route>

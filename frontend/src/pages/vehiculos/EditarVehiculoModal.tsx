@@ -6,16 +6,63 @@ import {
   LoaderCircle,
   Save,
   X,
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Settings,
+  Fuel,
+  FileText,
 } from 'lucide-react'
 import { Boton } from '../../components/ui/Boton'
 import { CampoSelect } from '../../components/formularios/CampoSelect'
 import { CampoTexto } from '../../components/formularios/CampoTexto'
+import { CampoAreaTexto } from '../../components/formularios/CampoAreaTexto'
 import { mensajeDeError } from '../../services/errores'
-import { actualizarVehiculo } from '../../services/vehiculos'
+import { actualizarVehiculo, listarMarcas, listarModelos, type VehiculoUpdatePayload, type CatalogoMarca, type CatalogoModelo } from '../../services/vehiculos'
 import type { Cliente } from '../../types/clientes'
 import type { Vehiculo } from '../../types/vehiculos'
 
 const ANIO_ACTUAL = new Date().getFullYear()
+
+type SeccionFicha =
+  | 'identificacion'
+  | 'motor-transmision'
+  | 'interior-extras'
+  | 'notas-tecnicas'
+
+interface SeccionEstado {
+  identificacion: boolean
+  'motor-transmision': boolean
+  'interior-extras': boolean
+  'notas-tecnicas': boolean
+}
+
+const SECCIONES: { id: SeccionFicha; titulo: string; icono: React.ReactNode; descripcion: string }[] = [
+  {
+    id: 'identificacion',
+    titulo: 'Identificación',
+    icono: <Car className="h-4 w-4" />,
+    descripcion: 'Datos básicos y catálogo de marca/modelo',
+  },
+  {
+    id: 'motor-transmision',
+    titulo: 'Motor y transmisión',
+    icono: <Settings className="h-4 w-4" />,
+    descripcion: 'Motor, cilindrada, potencia, transmisión y tracción',
+  },
+  {
+    id: 'interior-extras',
+    titulo: 'Interior y extras',
+    icono: <Fuel className="h-4 w-4" />,
+    descripcion: 'Combustible, color interior, puertas, kilometraje de servicio',
+  },
+  {
+    id: 'notas-tecnicas',
+    titulo: 'Notas técnicas',
+    icono: <FileText className="h-4 w-4" />,
+    descripcion: 'Observaciones adicionales para el taller',
+  },
+]
 
 interface Props {
   vehiculo: Vehiculo
@@ -27,6 +74,7 @@ interface Props {
 /**
  * Modal para corregir los datos de una unidad ya registrada. Usa el PUT
  * parcial del backend: solo viaja lo que el usuario confirma al guardar.
+ * Incluye ficha técnica completa (Bloque 12) con catálogo de marca/modelo.
  */
 export function EditarVehiculoModal({
   vehiculo,
@@ -34,28 +82,131 @@ export function EditarVehiculoModal({
   onCerrar,
   onGuardado,
 }: Props) {
+  // Estado básico
   const [clienteId, setClienteId] = useState(String(vehiculo.cliente_id))
   const [placas, setPlacas] = useState(vehiculo.placas)
   const [vin, setVin] = useState(vehiculo.vin ?? '')
   const [marca, setMarca] = useState(vehiculo.marca)
   const [modelo, setModelo] = useState(vehiculo.modelo)
+  const [modeloId, setModeloId] = useState<string | null>(
+    vehiculo.modelo_id ? String(vehiculo.modelo_id) : null,
+  )
+  const [version, setVersion] = useState(vehiculo.version ?? '')
   const [anio, setAnio] = useState(String(vehiculo.anio))
   const [color, setColor] = useState(vehiculo.color ?? '')
+
+  // Ficha técnica - Identificación
+  const [tipoCarroceria, setTipoCarroceria] = useState<string | null>(vehiculo.tipo_carroceria)
+
+  // Ficha técnica - Motor y transmisión
+  const [motor, setMotor] = useState(vehiculo.motor ?? '')
+  const [cilindros, setCilindros] = useState(vehiculo.cilindros ?? '')
+  const [potenciaHp, setPotenciaHp] = useState(vehiculo.potencia_hp ?? '')
+  const [numeroMotor, setNumeroMotor] = useState(vehiculo.numero_motor ?? '')
+  const [transmision, setTransmision] = useState<string | null>(vehiculo.transmision)
+  const [traccion, setTraccion] = useState<string | null>(vehiculo.traccion)
+
+  // Ficha técnica - Interior y extras
+  const [combustible, setCombustible] = useState<string | null>(vehiculo.combustible)
+  const [colorInterior, setColorInterior] = useState(vehiculo.color_interior ?? '')
+  const [numeroPuertas, setNumeroPuertas] = useState(vehiculo.numero_puertas ?? '')
+  const [ultimoServicioKm, setUltimoServicioKm] = useState(vehiculo.ultimo_servicio_km ?? '')
+
+  // Ficha técnica - Notas
+  const [notasTecnicas, setNotasTecnicas] = useState(vehiculo.notas_tecnicas ?? '')
+
+  // Comunes
   const [kilometraje, setKilometraje] = useState(
-    vehiculo.kilometraje_entrada === null
-      ? ''
-      : String(vehiculo.kilometraje_entrada),
+    vehiculo.kilometraje_entrada === null ? '' : String(vehiculo.kilometraje_entrada),
   )
   const [valor, setValor] = useState(vehiculo.valor_aproximado ?? '')
+
+  // Catálogo
+  const [marcas, setMarcas] = useState<CatalogoMarca[]>([])
+  const [cargandoMarcas, setCargandoMarcas] = useState(false)
+  const [modelos, setModelos] = useState<CatalogoModelo[]>([])
+  const [cargandoModelos, setCargandoModelos] = useState(false)
+  const [busquedaMarca, setBusquedaMarca] = useState('')
+
+  // UI
+  const [seccionesAbiertas, setSeccionesAbiertas] = useState<SeccionEstado>({
+    identificacion: true,
+    'motor-transmision': false,
+    'interior-extras': false,
+    'notas-tecnicas': false,
+  })
 
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Si el directorio de clientes no trae al dueño actual (por ejemplo, un
-  // cliente dado de baja), se conserva una opción para no perder la relación.
-  const duenoEnLista = clientes.some(
-    (cliente) => cliente.id === vehiculo.cliente_id,
-  )
+  // Si el directorio de clientes no trae al dueño actual, se conserva una opción.
+  const duenoEnLista = clientes.some((cliente) => cliente.id === vehiculo.cliente_id)
+
+  // Cargar marcas al abrir
+  useEffect(() => {
+    setCargandoMarcas(true)
+    listarMarcas({ solo_activas: true })
+      .then((datos) => setMarcas(datos))
+      .catch(() => setMarcas([]))
+      .finally(() => setCargandoMarcas(false))
+  }, [])
+
+  // Marca seleccionada por ID
+  const marcaId = marcas.find((m) => m.nombre.toLowerCase() === marca.toLowerCase())?.id ?? null
+
+  // Cargar modelos al cambiar marca
+  useEffect(() => {
+    if (!marcaId) {
+      setModelos([])
+      setModeloId(null)
+      setModelo('')
+      return
+    }
+    setCargandoModelos(true)
+    listarModelos({ marca_id: marcaId, solo_activos: true })
+      .then((datos) => {
+        setModelos(datos)
+        const modeloSel = datos.find((m) => m.id === Number(modeloId))
+        if (modeloSel && !tipoCarroceria && modeloSel.tipo_carroceria) {
+          setTipoCarroceria(modeloSel.tipo_carroceria)
+        }
+      })
+      .catch(() => setModelos([]))
+      .finally(() => setCargandoModelos(false))
+  }, [marcaId, modeloId, tipoCarroceria])
+
+  const handleModeloChange = (evento: React.ChangeEvent<HTMLSelectElement>) => {
+    const id = evento.target.value ? Number(evento.target.value) : null
+    setModeloId(id ? String(id) : null)
+    if (id) {
+      const m = modelos.find((mod) => mod.id === id)
+      if (m) {
+        setModelo(m.nombre)
+        const marcaCat = marcas.find((mar) => mar.id === m.marca_id)
+        if (marcaCat) setMarca(marcaCat.nombre)
+        if (!tipoCarroceria && m.tipo_carroceria) {
+          setTipoCarroceria(m.tipo_carroceria)
+        }
+      }
+    } else {
+      setModelo('')
+    }
+  }
+
+  const toggleSeccion = (id: SeccionFicha) => {
+    setSeccionesAbiertas((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  // Helper para validar campos numéricos que pueden venir como string | number
+  const validarNumero = (valor: string | number, min: number, max: number, nombre: string): string | null => {
+    const str = String(valor).trim()
+    if (!str) return null
+    const num = Number(str)
+    if (!Number.isInteger(num) || num < min || num > max) {
+      return `${nombre} debe estar entre ${min} y ${max}.`
+    }
+    return null
+  }
 
   // Bloquea el scroll del fondo y permite cerrar con Escape.
   useEffect(() => {
@@ -76,40 +227,43 @@ export function EditarVehiculoModal({
   }, [guardando, onCerrar])
 
   function validar(): string | null {
-    if (!clienteId) {
-      return 'Selecciona el cliente dueño del vehículo.'
-    }
-    if (placas.trim().length < 4) {
-      return 'Las placas deben tener al menos 4 caracteres.'
-    }
-    if (!marca.trim()) {
-      return 'La marca es obligatoria.'
-    }
-    if (!modelo.trim()) {
-      return 'El modelo es obligatorio.'
-    }
+    if (!clienteId) return 'Selecciona el cliente dueño del vehículo.'
+    if (String(placas).trim().length < 4) return 'Las placas deben tener al menos 4 caracteres.'
+    if (!String(marca).trim()) return 'La marca es obligatoria.'
+    if (!String(modelo).trim()) return 'El modelo es obligatorio.'
 
     const anioNumero = Number(anio)
-    if (
-      !Number.isInteger(anioNumero) ||
-      anioNumero < 1900 ||
-      anioNumero > ANIO_ACTUAL + 1
-    ) {
+    if (!Number.isInteger(anioNumero) || anioNumero < 1900 || anioNumero > ANIO_ACTUAL + 1) {
       return `El año debe estar entre 1900 y ${ANIO_ACTUAL + 1}.`
     }
 
-    if (kilometraje.trim()) {
-      const km = Number(kilometraje)
-      if (!Number.isInteger(km) || km < 0) {
-        return 'El kilometraje debe ser un número entero mayor o igual a 0.'
-      }
+    const kmStr = String(kilometraje).trim()
+    if (kmStr) {
+      const km = Number(kmStr)
+      if (!Number.isInteger(km) || km < 0) return 'El kilometraje debe ser un número entero ≥ 0.'
     }
 
-    if (valor.trim()) {
-      const monto = Number(valor)
-      if (!Number.isFinite(monto) || monto < 0) {
-        return 'El valor aproximado debe ser un número mayor o igual a 0.'
-      }
+    const valorStr = String(valor).trim()
+    if (valorStr) {
+      const monto = Number(valorStr)
+      if (!Number.isFinite(monto) || monto < 0) return 'El valor aproximado debe ser un número ≥ 0.'
+    }
+
+    const errCil = validarNumero(cilindros, 1, 16, 'Cilindros')
+    if (errCil) return errCil
+
+    const errHp = validarNumero(potenciaHp, 1, 2000, 'Potencia (HP)')
+    if (errHp) return errHp
+
+    const errPuertas = validarNumero(numeroPuertas, 1, 5, 'Número de puertas')
+    if (errPuertas) return errPuertas
+
+    const ultStr = String(ultimoServicioKm).trim()
+    const kmStr2 = String(kilometraje).trim()
+    if (ultStr && kmStr2) {
+      const ult = Number(ultStr)
+      const km = Number(kmStr2)
+      if (ult > km) return 'Último servicio km no puede ser mayor que kilometraje de entrada.'
     }
 
     return null
@@ -127,25 +281,46 @@ export function EditarVehiculoModal({
 
     setGuardando(true)
     try {
-      const actualizado = await actualizarVehiculo(vehiculo.id, {
+      // Helper para campos que pueden ser string | number
+      const s = (v: string | number) => String(v).trim()
+
+      const payload: VehiculoUpdatePayload = {
         cliente_id: Number(clienteId),
-        placas: placas.trim().toUpperCase(),
-        vin: vin.trim() ? vin.trim().toUpperCase() : null,
-        marca: marca.trim(),
-        modelo: modelo.trim(),
+        modelo_id: modeloId ? Number(modeloId) : null,
+        placas: s(placas).toUpperCase(),
+        vin: s(vin) ? s(vin).toUpperCase() : null,
+        marca: s(marca),
+        modelo: s(modelo),
+        version: s(version) || null,
         anio: Number(anio),
-        color: color.trim() || null,
-        kilometraje_entrada: kilometraje.trim() ? Number(kilometraje) : null,
-        valor_aproximado: valor.trim() ? Number(valor) : null,
-      })
-      onGuardado(
-        `Vehículo ${actualizado.placas} actualizado correctamente.`,
-      )
+        color: s(color) || null,
+        kilometraje_entrada: s(kilometraje) ? Number(kilometraje) : null,
+        valor_aproximado: s(valor) ? Number(valor) : null,
+        tipo_carroceria: tipoCarroceria as VehiculoUpdatePayload['tipo_carroceria'],
+        combustible: combustible as VehiculoUpdatePayload['combustible'],
+        transmision: transmision as VehiculoUpdatePayload['transmision'],
+        traccion: traccion as VehiculoUpdatePayload['traccion'],
+        motor: s(motor) || null,
+        cilindros: s(cilindros) ? Number(cilindros) : null,
+        potencia_hp: s(potenciaHp) ? Number(potenciaHp) : null,
+        numero_motor: s(numeroMotor) || null,
+        color_interior: s(colorInterior) || null,
+        numero_puertas: s(numeroPuertas) ? Number(numeroPuertas) : null,
+        ultimo_servicio_km: s(ultimoServicioKm) ? Number(ultimoServicioKm) : null,
+        notas_tecnicas: s(notasTecnicas) || null,
+      }
+
+      const actualizado = await actualizarVehiculo(vehiculo.id, payload)
+      onGuardado(`Vehículo ${actualizado.placas} actualizado correctamente.`)
     } catch (fallo) {
       setError(mensajeDeError(fallo, 'No se pudo actualizar el vehículo.'))
       setGuardando(false)
     }
   }
+
+const marcasFiltradas = marcas.filter((m) =>
+    m.nombre.toLowerCase().includes(busquedaMarca.toLowerCase()),
+  )
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-6">
@@ -162,17 +337,14 @@ export function EditarVehiculoModal({
         aria-modal="true"
         aria-labelledby="titulo-editar-vehiculo"
         onSubmit={alGuardar}
-        className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-panel border border-line bg-panel shadow-2xl animate-[panel-entrada_180ms_ease-out] sm:rounded-panel"
+        className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-panel border border-line bg-panel shadow-2xl animate-[panel-entrada_180ms_ease-out] sm:rounded-panel"
       >
         <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
           <div className="min-w-0">
             <p className="text-[10px] font-medium tracking-[0.16em] text-faint uppercase">
               Editar vehículo
             </p>
-            <h2
-              id="titulo-editar-vehiculo"
-              className="mt-1 text-[18px] font-semibold tracking-tight text-foreground"
-            >
+            <h2 id="titulo-editar-vehiculo" className="mt-1 text-[18px] font-semibold tracking-tight text-foreground">
               {vehiculo.marca} {vehiculo.modelo}
             </h2>
             <p className="mt-1 font-mono text-[11px] tracking-wider text-faint">
@@ -203,7 +375,7 @@ export function EditarVehiculoModal({
             id="editar-vehiculo-cliente"
             etiqueta="Cliente dueño *"
             value={clienteId}
-            onChange={(evento) => setClienteId(evento.target.value)}
+            onChange={(e) => setClienteId(e.target.value)}
             disabled={guardando}
           >
             <option value="">Selecciona un cliente</option>
@@ -225,7 +397,7 @@ export function EditarVehiculoModal({
               id="editar-vehiculo-placas"
               etiqueta="Placas *"
               value={placas}
-              onChange={(evento) => setPlacas(evento.target.value)}
+              onChange={(e) => setPlacas(e.target.value)}
               maxLength={20}
               autoComplete="off"
               disabled={guardando}
@@ -235,27 +407,105 @@ export function EditarVehiculoModal({
               id="editar-vehiculo-vin"
               etiqueta="VIN"
               value={vin}
-              onChange={(evento) => setVin(evento.target.value)}
+              onChange={(e) => setVin(e.target.value)}
               maxLength={50}
               autoComplete="off"
               disabled={guardando}
             />
 
+            {/* Marca con búsqueda */}
+            <div className="sm:col-span-2">
+              <label className="block text-[11px] font-medium text-foreground mb-1.5">
+                Marca *
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-faint" />
+                <CampoSelect
+                  id="editar-vehiculo-marca"
+                  etiqueta="Marca"
+                  value={marca}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setMarca(val)
+                    if (val) {
+                      const m = marcas.find((mar) => mar.nombre === val)
+                      if (m && m.id !== marcaId) {
+                        // trigger useEffect de modelos
+                      }
+                    } else {
+                      setModelos([])
+                      setModeloId(null)
+                      setModelo('')
+                    }
+                  }}
+                  disabled={cargandoMarcas || guardando}
+                >
+                  <option value="">Selecciona una marca o escribe 'Otro'</option>
+                  {marcasFiltradas.map((m) => (
+                    <option key={m.id} value={m.nombre}>
+                      {m.nombre} {m.es_lujo && '💎'}
+                    </option>
+                  ))}
+                  <option value="Otro">Otro (escribir manualmente)</option>
+                </CampoSelect>
+                {cargandoMarcas && (
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-faint border-2 border-current border-t-transparent rounded-full" />
+                )}
+              </div>
+              <input
+                type="text"
+                className="absolute inset-0 bg-transparent pointer-events-none"
+                value={busquedaMarca}
+                onChange={(e) => setBusquedaMarca(e.target.value)}
+                placeholder="Buscar marca…"
+              />
+            </div>
+
+            {/* Modelo dependiente */}
+            <div className="sm:col-span-2">
+              <CampoSelect
+                id="editar-vehiculo-modelo-catalogo"
+                etiqueta="Modelo (catálogo)"
+                value={modeloId ?? ''}
+                onChange={handleModeloChange}
+                disabled={cargandoModelos || guardando || !marcaId}
+              >
+                <option value="">
+                  {cargandoModelos
+                    ? 'Cargando modelos…'
+                    : marcaId
+                    ? 'Selecciona un modelo'
+                    : 'Primero selecciona una marca del catálogo'}
+                </option>
+                {modelos.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nombre} {m.tipo_carroceria && `· ${m.tipo_carroceria}`}
+                  </option>
+                ))}
+              </CampoSelect>
+              {cargandoModelos && (
+                <div className="mt-1.5 h-1 w-full bg-white/5 rounded-full overflow-hidden">
+                  <div className="h-full bg-sky-400 animate-pulse w-1/3" />
+                </div>
+              )}
+            </div>
+
+            {/* Modelo libre */}
             <CampoTexto
-              id="editar-vehiculo-marca"
-              etiqueta="Marca *"
-              value={marca}
-              onChange={(evento) => setMarca(evento.target.value)}
+              id="editar-vehiculo-modelo-libre"
+              etiqueta="Modelo * (manual si no está en catálogo)"
+              value={modelo}
+              onChange={(e) => setModelo(e.target.value)}
               maxLength={50}
               disabled={guardando}
             />
 
             <CampoTexto
-              id="editar-vehiculo-modelo"
-              etiqueta="Modelo *"
-              value={modelo}
-              onChange={(evento) => setModelo(evento.target.value)}
-              maxLength={50}
+              id="editar-vehiculo-version"
+              etiqueta="Versión"
+              value={version}
+              onChange={(e) => setVersion(e.target.value)}
+              maxLength={80}
               disabled={guardando}
             />
 
@@ -266,19 +516,220 @@ export function EditarVehiculoModal({
               min={1900}
               max={ANIO_ACTUAL + 1}
               value={anio}
-              onChange={(evento) => setAnio(evento.target.value)}
+              onChange={(e) => setAnio(e.target.value)}
               disabled={guardando}
             />
 
             <CampoTexto
               id="editar-vehiculo-color"
-              etiqueta="Color"
+              etiqueta="Color exterior"
               value={color}
-              onChange={(evento) => setColor(evento.target.value)}
+              onChange={(e) => setColor(e.target.value)}
               maxLength={30}
               disabled={guardando}
             />
+          </div>
 
+          {/* Secciones plegables de ficha técnica */}
+          <div className="border-t border-line px-4 py-3 sm:px-5">
+            {SECCIONES.map((sec) => (
+              <div key={sec.id} className="border-b border-line/50 last:border-0">
+                <button
+                  type="button"
+                  onClick={() => toggleSeccion(sec.id)}
+                  className="flex w-full items-center justify-between gap-3 py-3 text-left focus:outline-none focus:ring-2 focus:ring-sky-400/30 rounded-panel"
+                  aria-expanded={seccionesAbiertas[sec.id]}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-panel bg-white/5 text-foreground">
+                      {sec.icono}
+                    </span>
+                    <div>
+                      <p className="text-[13px] font-medium text-foreground">{sec.titulo}</p>
+                      <p className="text-[10px] text-faint">{sec.descripcion}</p>
+                    </div>
+                  </div>
+                  {seccionesAbiertas[sec.id] ? (
+                    <ChevronUp className="h-5 w-5 text-faint" />
+                  ) : (
+                    <ChevronDown className="h-5 w-5 text-faint" />
+                  )}
+                </button>
+
+                {seccionesAbiertas[sec.id] && (
+                  <div className="grid gap-4 p-4 sm:grid-cols-2 animate-[aparecer_150ms_ease-out]">
+                    {/* Identificación */}
+                    {sec.id === 'identificacion' && (
+                      <>
+                        <CampoSelect
+                          id="editar-vehiculo-tipo-carroceria"
+                          etiqueta="Tipo de carrocería"
+                          value={tipoCarroceria ?? ''}
+                          onChange={(e) => setTipoCarroceria(e.target.value || null)}
+                          disabled={guardando}
+                        >
+                          <option value="">Sin especificar</option>
+                          <option value="Sedan">Sedán</option>
+                          <option value="Coupe">Coupé</option>
+                          <option value="Convertible">Convertible</option>
+                          <option value="SUV">SUV</option>
+                          <option value="Hatchback">Hatchback</option>
+                          <option value="Deportivo">Deportivo</option>
+                          <option value="Hipercar">Hipercar</option>
+                          <option value="Pickup">Pickup</option>
+                          <option value="Otro">Otro</option>
+                        </CampoSelect>
+                      </>
+                    )}
+
+                    {/* Motor y transmisión */}
+                    {sec.id === 'motor-transmision' && (
+                      <>
+                        <CampoTexto
+                          id="editar-vehiculo-motor"
+                          etiqueta="Motor"
+                          value={motor}
+                          onChange={(e) => setMotor(e.target.value)}
+                          placeholder="Ej. 3.9 V8 Twin-Turbo, 4.0 Flat-6"
+                          maxLength={80}
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-cilindros"
+                          etiqueta="Cilindros"
+                          type="number"
+                          min={1}
+                          max={16}
+                          step={1}
+                          value={cilindros}
+                          onChange={(e) => setCilindros(e.target.value)}
+                          placeholder="Ej. 8"
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-potencia"
+                          etiqueta="Potencia (HP)"
+                          type="number"
+                          min={1}
+                          max={2000}
+                          step={1}
+                          value={potenciaHp}
+                          onChange={(e) => setPotenciaHp(e.target.value)}
+                          placeholder="Ej. 670"
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-numero-motor"
+                          etiqueta="Número de motor"
+                          value={numeroMotor}
+                          onChange={(e) => setNumeroMotor(e.target.value)}
+                          placeholder="Ej. F136IB"
+                          maxLength={50}
+                          disabled={guardando}
+                        />
+                        <CampoSelect
+                          id="editar-vehiculo-transmision"
+                          etiqueta="Transmisión"
+                          value={transmision ?? ''}
+                          onChange={(e) => setTransmision(e.target.value || null)}
+                          disabled={guardando}
+                        >
+                          <option value="">Sin especificar</option>
+                          <option value="Automatica">Automática</option>
+                          <option value="Manual">Manual</option>
+                          <option value="Doble_Embrague">Doble embrague</option>
+                          <option value="CVT">CVT</option>
+                        </CampoSelect>
+                        <CampoSelect
+                          id="editar-vehiculo-traccion"
+                          etiqueta="Tracción"
+                          value={traccion ?? ''}
+                          onChange={(e) => setTraccion(e.target.value || null)}
+                          disabled={guardando}
+                        >
+                          <option value="">Sin especificar</option>
+                          <option value="Delantera">Delantera</option>
+                          <option value="Trasera">Trasera</option>
+                          <option value="Integral">Integral (AWD/4WD)</option>
+                        </CampoSelect>
+                      </>
+                    )}
+
+                    {/* Interior y extras */}
+                    {sec.id === 'interior-extras' && (
+                      <>
+                        <CampoSelect
+                          id="editar-vehiculo-combustible"
+                          etiqueta="Combustible"
+                          value={combustible ?? ''}
+                          onChange={(e) => setCombustible(e.target.value || null)}
+                          disabled={guardando}
+                        >
+                          <option value="">Sin especificar</option>
+                          <option value="Gasolina">Gasolina</option>
+                          <option value="Diesel">Diésel</option>
+                          <option value="Hibrido">Híbrido (HEV)</option>
+                          <option value="Hibrido_Enchufable">Híbrido enchufable (PHEV)</option>
+                          <option value="Electrico">Eléctrico (BEV)</option>
+                        </CampoSelect>
+                        <CampoTexto
+                          id="editar-vehiculo-color-interior"
+                          etiqueta="Color interior"
+                          value={colorInterior}
+                          onChange={(e) => setColorInterior(e.target.value)}
+                          placeholder="Ej. Rojo, Negro, Beige"
+                          maxLength={40}
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-numero-puertas"
+                          etiqueta="Número de puertas"
+                          type="number"
+                          min={1}
+                          max={5}
+                          step={1}
+                          value={numeroPuertas}
+                          onChange={(e) => setNumeroPuertas(e.target.value)}
+                          placeholder="Ej. 2, 4, 5"
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-ultimo-servicio"
+                          etiqueta="Último servicio (km)"
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={ultimoServicioKm}
+                          onChange={(e) => setUltimoServicioKm(e.target.value)}
+                          placeholder="Ej. 45000"
+                          disabled={guardando}
+                        />
+                      </>
+                    )}
+
+                    {/* Notas técnicas */}
+                    {sec.id === 'notas-tecnicas' && (
+                      <div className="sm:col-span-2">
+                        <CampoAreaTexto
+                          id="editar-vehiculo-notas-tecnicas"
+                          etiqueta="Notas técnicas"
+                          value={notasTecnicas}
+                          onChange={(e) => setNotasTecnicas(e.target.value)}
+                          placeholder="Observaciones para el taller: modificaciones, particularidades, historial conocido…"
+                          rows={4}
+                          maxLength={2000}
+                          disabled={guardando}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Kilometraje y valor */}
+          <div className="grid gap-4 sm:grid-cols-2 border-t border-line px-4 py-3 sm:px-5">
             <CampoTexto
               id="editar-vehiculo-kilometraje"
               etiqueta="Kilometraje de entrada"
@@ -286,7 +737,7 @@ export function EditarVehiculoModal({
               min={0}
               step={1}
               value={kilometraje}
-              onChange={(evento) => setKilometraje(evento.target.value)}
+              onChange={(e) => setKilometraje(e.target.value)}
               disabled={guardando}
             />
 
@@ -297,7 +748,7 @@ export function EditarVehiculoModal({
               min={0}
               step="0.01"
               value={valor}
-              onChange={(evento) => setValor(evento.target.value)}
+              onChange={(e) => setValor(e.target.value)}
               disabled={guardando}
             />
           </div>
@@ -314,12 +765,7 @@ export function EditarVehiculoModal({
         </div>
 
         <footer className="flex flex-col-reverse gap-2 border-t border-line px-5 py-4 sm:flex-row sm:justify-end">
-          <Boton
-            variante="secundario"
-            onClick={onCerrar}
-            disabled={guardando}
-            type="button"
-          >
+          <Boton variante="secundario" onClick={onCerrar} disabled={guardando} type="button">
             Cancelar
           </Boton>
           <Boton type="submit" disabled={guardando}>

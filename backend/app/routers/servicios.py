@@ -12,14 +12,20 @@ Convenciones:
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
-from app.models import Servicio
-from app.schemas.servicios import ServicioDisponibleOut
+from app.core.deps import UsuarioActual, get_current_user, requiere_roles
+from app.models import Bitacora, Servicio
+from app.schemas.servicios import (
+    ServicioAdminOut,
+    ServicioCreateIn,
+    ServicioDisponibleOut,
+    ServicioUpdateIn,
+)
 
 router = APIRouter(
     prefix="/servicios",
@@ -55,3 +61,85 @@ def listar_servicios(
         )
     stmt = stmt.order_by(Servicio.nombre.asc(), Servicio.id.asc()).limit(limit)
     return list(db.scalars(stmt))
+
+
+def _guardar(db: Session, mensaje: str) -> None:
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=mensaje) from exc
+
+
+@router.get(
+    "/admin",
+    response_model=list[ServicioAdminOut],
+    dependencies=[Depends(requiere_roles("Administrador"))],
+)
+def listar_servicios_admin(db: Session = Depends(get_db)) -> list[Servicio]:
+    return list(db.scalars(select(Servicio).order_by(Servicio.nombre, Servicio.id)).all())
+
+
+@router.post(
+    "",
+    response_model=ServicioAdminOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(requiere_roles("Administrador"))],
+)
+def crear_servicio(
+    payload: ServicioCreateIn,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> Servicio:
+    servicio = Servicio(**payload.model_dump())
+    db.add(servicio)
+    try:
+        db.flush()
+        db.add(
+            Bitacora(
+                usuario_id=usuario.id,
+                tabla_afectada="servicios",
+                registro_id=servicio.id,
+                accion="Creacion",
+                detalle=f"Servicio {servicio.nombre} creado",
+            )
+        )
+        _guardar(db, "No se pudo crear el servicio")
+    except SQLAlchemyError:
+        db.rollback()
+        raise
+    db.refresh(servicio)
+    return servicio
+
+
+@router.put(
+    "/{servicio_id}",
+    response_model=ServicioAdminOut,
+    dependencies=[Depends(requiere_roles("Administrador"))],
+)
+def actualizar_servicio(
+    servicio_id: int,
+    payload: ServicioUpdateIn,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> Servicio:
+    datos = payload.model_dump(exclude_unset=True)
+    if not datos:
+        raise HTTPException(status_code=400, detail="Envia al menos un campo")
+    servicio = db.get(Servicio, servicio_id)
+    if servicio is None:
+        raise HTTPException(status_code=404, detail="Servicio no encontrado")
+    for campo, valor in datos.items():
+        setattr(servicio, campo, valor)
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada="servicios",
+            registro_id=servicio.id,
+            accion="Actualizacion",
+            detalle=f"Servicio {servicio.nombre} actualizado: {', '.join(sorted(datos))}",
+        )
+    )
+    _guardar(db, "No se pudo actualizar el servicio")
+    db.refresh(servicio)
+    return servicio

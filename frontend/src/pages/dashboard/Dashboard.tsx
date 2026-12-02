@@ -24,7 +24,6 @@ import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { diasEntre, formatearFechaCorta, formatearMoneda } from '../../lib/formato'
 import { listarClientes } from '../../services/clientes'
-import { obtenerValorCustodia } from '../../services/dashboard'
 import { listarRefacciones } from '../../services/refacciones'
 import { listarOrdenes } from '../../services/ordenes'
 import { listarVehiculos } from '../../services/vehiculos'
@@ -105,7 +104,6 @@ export function Dashboard() {
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([])
   const [refacciones, setRefacciones] = useState<RefaccionDisponible[]>([])
-  const [valorCustodia, setValorCustodia] = useState<number | null>(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
@@ -155,33 +153,6 @@ export function Dashboard() {
     }
   }, [recarga])
 
-  // VEH-07: el valor en custodia lo calcula MySQL con
-  // fn_valor_en_custodia(); el frontend solo lo presenta. Se consulta aparte
-  // porque el endpoint es exclusivo del Administrador (SEG-18).
-  useEffect(() => {
-    if (!esAdministrador) {
-      setValorCustodia(null)
-      return
-    }
-
-    let vigente = true
-    obtenerValorCustodia()
-      .then((respuesta) => {
-        if (vigente) {
-          setValorCustodia(Number(respuesta.valor))
-        }
-      })
-      .catch(() => {
-        if (vigente) {
-          setValorCustodia(null)
-        }
-      })
-
-    return () => {
-      vigente = false
-    }
-  }, [esAdministrador, recarga])
-
   const actualizar = useCallback(() => setRecarga((valor) => valor + 1), [])
 
   const resumen = useMemo(() => {
@@ -221,7 +192,7 @@ export function Dashboard() {
         detalle: 'Visibles para tu rol',
         icono: ClipboardList,
       },
-       {
+      {
         id: 'clientes',
         etiqueta: 'Clientes activos',
         valor: String(clientes.length),
@@ -252,9 +223,8 @@ export function Dashboard() {
       base.push({
         id: 'custodia',
         etiqueta: 'Valor en custodia',
-        valor:
-          valorCustodia === null ? '—' : formatearMoneda(valorCustodia),
-        detalle: 'Calculado con fn_valor_en_custodia()',
+        valor: 'Ver Dashboard Premium',
+        detalle: 'Cálculo fn_valor_en_custodia() en /dashboard/premium',
         icono: Wallet,
       })
     }
@@ -265,7 +235,6 @@ export function Dashboard() {
     ordenes.length,
     clientes.length,
     vehiculos.length,
-    valorCustodia,
     puedeGestionar,
     esAdministrador,
   ])
@@ -458,8 +427,8 @@ export function Dashboard() {
                           {etapa === 'Diagnostico'
                             ? 'Diagnóstico'
                             : etapa === 'Reparacion'
-                              ? 'Reparación'
-                              : etapa}
+                            ? 'Reparación'
+                            : etapa}
                         </span>
                         <span className="text-faint tabular-nums">
                           {cantidad} · {porcentaje}%
@@ -513,13 +482,12 @@ export function Dashboard() {
                         alerta.tono === 'alerta'
                           ? 'border-negative/30 bg-negative/10 text-negative'
                           : 'border-sky-400/30 bg-sky-400/10 text-sky-300'
-                      }`}
-                    >
-                      {alerta.tono === 'alerta' ? (
-                        <AlertTriangle className="h-3 w-3" />
-                      ) : (
-                        <Crown className="h-3 w-3" />
-                      )}
+                      }`}>
+                    {alerta.tono === 'alerta' ? (
+                      <AlertTriangle className="h-3 w-3" />
+                    ) : (
+                      <Crown className="h-3 w-3" />
+                    )}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12px] font-medium text-foreground">

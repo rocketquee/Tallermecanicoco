@@ -13,13 +13,14 @@ import { CampoSelect } from '../../components/formularios/CampoSelect'
 import { CampoTexto } from '../../components/formularios/CampoTexto'
 import { formatearFechaCorta } from '../../lib/formato'
 import { mensajeDeError } from '../../services/errores'
-import { crearCompra } from '../../services/compras'
+import { crearCompra, crearCompraDesdeAlerta } from '../../services/compras'
 import { listarInventario } from '../../services/refacciones'
 import type { RefaccionInventario } from '../../types/inventario'
 import type { Proveedor } from '../../types/proveedores'
 
 interface Props {
   proveedores: Proveedor[]
+  refaccionInicial?: RefaccionInventario
   onCerrar: () => void
   onGuardado: (mensaje: string) => void
 }
@@ -43,6 +44,7 @@ function estimarLlegada(dias: number | null): string {
  */
 export function RegistrarCompraModal({
   proveedores,
+  refaccionInicial,
   onCerrar,
   onGuardado,
 }: Props) {
@@ -52,10 +54,20 @@ export function RegistrarCompraModal({
   )
 
   const [proveedorId, setProveedorId] = useState(
-    proveedoresActivos[0]?.id ? String(proveedoresActivos[0].id) : '',
+    refaccionInicial?.proveedor_id
+      ? String(refaccionInicial.proveedor_id)
+      : proveedoresActivos[0]?.id
+        ? String(proveedoresActivos[0].id)
+        : '',
   )
-  const [refaccionId, setRefaccionId] = useState('')
-  const [cantidad, setCantidad] = useState('1')
+  const [refaccionId, setRefaccionId] = useState(
+    refaccionInicial ? String(refaccionInicial.id) : '',
+  )
+  const [cantidad, setCantidad] = useState(
+    refaccionInicial
+      ? String(Math.max(1, refaccionInicial.stock_minimo * 2 - refaccionInicial.stock_actual))
+      : '1',
+  )
   const [tipoCambio, setTipoCambio] = useState('')
 
   const [refacciones, setRefacciones] = useState<RefaccionInventario[]>([])
@@ -164,12 +176,20 @@ export function RegistrarCompraModal({
 
     setGuardando(true)
     try {
-      const compra = await crearCompra({
-        proveedor_id: Number(proveedorId),
-        refaccion_id: Number(refaccionId),
+      const datos = {
         cantidad: Number(cantidad),
         tipo_cambio: requiereTipoCambio ? Number(tipoCambio) : undefined,
-      })
+      }
+      const compra = refaccionInicial
+        ? await crearCompraDesdeAlerta({
+            refaccion_id: refaccionInicial.id,
+            ...datos,
+          })
+        : await crearCompra({
+            proveedor_id: Number(proveedorId),
+            refaccion_id: Number(refaccionId),
+            ...datos,
+          })
       onGuardado(
         `Compra #${compra.id} registrada en Borrador para ${compra.proveedor_nombre}.`,
       )
@@ -241,7 +261,7 @@ export function RegistrarCompraModal({
                 etiqueta="Proveedor *"
                 value={proveedorId}
                 onChange={(evento) => setProveedorId(evento.target.value)}
-                disabled={guardando}
+                disabled={guardando || Boolean(refaccionInicial)}
               >
                 {proveedoresActivos.map((opcion) => (
                   <option key={opcion.id} value={opcion.id}>
@@ -271,7 +291,7 @@ export function RegistrarCompraModal({
                 etiqueta="Refacción *"
                 value={refaccionId}
                 onChange={(evento) => setRefaccionId(evento.target.value)}
-                disabled={guardando || cargandoRefacciones}
+                disabled={guardando || cargandoRefacciones || Boolean(refaccionInicial)}
               >
                 {cargandoRefacciones && <option value="">Cargando…</option>}
                 {!cargandoRefacciones && refacciones.length === 0 && (

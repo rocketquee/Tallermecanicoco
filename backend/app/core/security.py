@@ -24,6 +24,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 from typing import Any
 
 import jwt
@@ -117,6 +118,7 @@ def crear_token_acceso(
     expira = emitido + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
     payload: dict[str, Any] = {
         "sub": str(usuario_id),
+        "jti": uuid4().hex,
         "correo": correo,
         "rol": rol,
         "tipo": "access",

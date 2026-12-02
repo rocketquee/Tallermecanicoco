@@ -59,6 +59,8 @@ class Refaccion(Base):
     )
     precio_costo: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     precio_venta: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    clave_prod_serv: Mapped[str | None] = mapped_column(String(8))
+    clave_unidad: Mapped[str | None] = mapped_column(String(3))
     proveedor_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey(

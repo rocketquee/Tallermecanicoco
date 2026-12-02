@@ -23,7 +23,7 @@ Privacidad
   (SEG-17); las placas y la etapa se conservan.
 """
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -36,6 +36,7 @@ from app.core.database import get_db
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.core.privacidad import ROL_MECANICO, orden_detalle_visible, orden_visible
 from app.models import (
+    Autorizacion,
     Bitacora,
     Cliente,
     DetalleOrden,
@@ -44,6 +45,7 @@ from app.models import (
     MovimientoInventario,
     OrdenMecanico,
     OrdenServicio,
+    Parametro,
     Refaccion,
     Servicio,
     Usuario,
@@ -51,10 +53,12 @@ from app.models import (
 )
 from app.schemas.ordenes import (
     AvanceMecanicoIn,
+    CancelacionOrdenIn,
     EstadoOrden,
     OrdenCreate,
     OrdenDetalleOut,
     OrdenOut,
+    OrdenUpdateIn,
 )
 
 router = APIRouter(
@@ -90,6 +94,7 @@ def _consulta_detalle() -> Select[tuple[OrdenServicio]]:
     return _consulta_base().options(
         selectinload(OrdenServicio.detalles).selectinload(DetalleOrden.servicio),
         selectinload(OrdenServicio.detalles).selectinload(DetalleOrden.refaccion),
+        selectinload(OrdenServicio.asignaciones).selectinload(OrdenMecanico.mecanico),
     )
 
 
@@ -144,6 +149,37 @@ def _recalcular_totales(db: Session, orden: OrdenServicio) -> None:
     orden.subtotal = _dinero(orden.total_piezas + orden.total_mano_obra)
     orden.iva = _dinero(orden.subtotal * _TASA_IVA)
     orden.total = _dinero(orden.subtotal + orden.iva)
+    _evaluar_reautorizacion(db, orden)
+
+
+def _evaluar_reautorizacion(db: Session, orden: OrdenServicio) -> None:
+    """Congela de nuevo si el aumento supera la tolerancia (AUT-07/08)."""
+    autorizacion = db.scalars(
+        select(Autorizacion)
+        .where(
+            Autorizacion.orden_id == orden.id,
+            Autorizacion.tipo == "Monto_Alto",
+            Autorizacion.aprobado.is_(True),
+            Autorizacion.activo.is_(True),
+        )
+        .order_by(Autorizacion.id.desc())
+    ).first()
+    if autorizacion is None:
+        return
+
+    valor = db.scalar(
+        select(Parametro.valor).where(
+            Parametro.clave == "tolerancia_reautorizacion",
+            Parametro.activo.is_(True),
+        )
+    )
+    try:
+        tolerancia = Decimal(valor) if valor is not None else Decimal("5")
+    except (TypeError, ValueError, InvalidOperation):
+        tolerancia = Decimal("5")
+    limite = autorizacion.monto_orden * (Decimal("1") + tolerancia / Decimal("100"))
+    if orden.total > limite:
+        orden.requiere_autorizacion = True
 
 
 def _consulta_base() -> Select[tuple[OrdenServicio]]:
@@ -300,6 +336,106 @@ def obtener_orden(
     return orden_detalle_visible(orden, usuario)
 
 
+@router.put(
+    "/{orden_id}",
+    response_model=OrdenDetalleOut,
+    summary="Editar falla y reasignar mecánicos",
+    description=(
+        "Actualiza la falla reportada y/o reemplaza el equipo de mecánicos. "
+        "El primer id queda como responsable principal; las asignaciones que "
+        "salen del equipo se desactivan sin borrar su historial. Solo Admin."
+    ),
+    dependencies=[Depends(requiere_roles("Administrador"))],
+)
+def actualizar_orden(
+    orden_id: int,
+    payload: OrdenUpdateIn,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> OrdenDetalleOut:
+    orden = db.scalars(
+        _consulta_detalle()
+        .where(OrdenServicio.id == orden_id)
+        .with_for_update()
+    ).first()
+    if orden is None:
+        raise HTTPException(status_code=404, detail=f"Orden {orden_id} no encontrada")
+    if not orden.activo:
+        raise HTTPException(status_code=400, detail="La orden está dada de baja")
+    if orden.estado in _ETAPAS_FINALES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"No se puede editar una orden en estado {orden.estado}",
+        )
+
+    cambios = []
+    if "falla_reportada" in payload.model_fields_set:
+        orden.falla_reportada = payload.falla_reportada
+        cambios.append("falla reportada")
+
+    if payload.mecanico_ids is not None:
+        ids = payload.mecanico_ids
+        mecanicos = []
+        if ids:
+            mecanicos = list(
+                db.scalars(
+                    select(Mecanico).where(
+                        Mecanico.id.in_(ids),
+                        Mecanico.activo.is_(True),
+                    )
+                ).all()
+            )
+            encontrados = {mecanico.id for mecanico in mecanicos}
+            faltantes = [mecanico_id for mecanico_id in ids if mecanico_id not in encontrados]
+            if faltantes:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Mecánicos no encontrados o inactivos: {faltantes}",
+                )
+
+        for asignacion in orden.asignaciones:
+            asignacion.activo = asignacion.mecanico_id in ids
+        existentes = {asignacion.mecanico_id: asignacion for asignacion in orden.asignaciones}
+        for mecanico_id in ids:
+            if mecanico_id not in existentes:
+                db.add(
+                    OrdenMecanico(
+                        orden_id=orden.id,
+                        mecanico_id=mecanico_id,
+                        activo=True,
+                    )
+                )
+        orden.mecanico_id = ids[0] if ids else None
+        cambios.append(f"equipo de {len(ids)} mecánico(s)")
+
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada=_TABLA,
+            registro_id=orden.id,
+            accion="Actualizacion",
+            detalle=f"Orden {orden.id} actualizada: " + ", ".join(cambios),
+        )
+    )
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="No se pudo actualizar la orden",
+        ) from exc
+
+    detalle = db.scalars(
+        _consulta_detalle()
+        .where(OrdenServicio.id == orden_id)
+        .execution_options(populate_existing=True)
+    ).first()
+    if detalle is None:
+        raise HTTPException(status_code=500, detail="No se pudo recargar la orden")
+    return orden_detalle_visible(detalle, usuario)
+
+
 @router.post(
     "",
     response_model=OrdenOut,
@@ -418,6 +554,11 @@ def avanzar_etapa(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"La orden {orden_id} esta dada de baja",
         )
+    if orden.requiere_autorizacion:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La orden requiere autorización antes de continuar el trabajo",
+        )
 
     etapa_anterior = orden.estado
     etapa_nueva = _SIGUIENTE_ETAPA.get(etapa_anterior)
@@ -469,6 +610,81 @@ def avanzar_etapa(
 
 
 @router.post(
+    "/{orden_id}/cancelar",
+    response_model=OrdenOut,
+    summary="Cancelar orden",
+    description=(
+        "Cancela la orden con motivo obligatorio, sin borrarla ni cambiar "
+        "su baja lógica. Registra la etapa anterior y el usuario en "
+        "historial_etapas y bitácora. Solo Administrador (ORD-11)."
+    ),
+    dependencies=[Depends(requiere_roles("Administrador"))],
+)
+def cancelar_orden(
+    orden_id: int,
+    payload: CancelacionOrdenIn,
+    usuario: UsuarioActual,
+    db: Session = Depends(get_db),
+) -> OrdenOut:
+    orden = db.scalars(
+        _consulta_base()
+        .where(OrdenServicio.id == orden_id)
+        .with_for_update()
+    ).first()
+    if orden is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Orden {orden_id} no encontrada",
+        )
+    if not orden.activo:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"La orden {orden_id} esta dada de baja",
+        )
+    if orden.estado in _ETAPAS_FINALES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"La orden {orden_id} ya esta en estado {orden.estado}",
+        )
+
+    etapa_anterior = orden.estado
+    orden.estado = "Cancelado"
+    orden.motivo_cancelacion = payload.motivo
+    db.add(
+        HistorialEtapa(
+            orden_id=orden.id,
+            etapa_anterior=etapa_anterior,
+            etapa_nueva="Cancelado",
+            usuario_id=usuario.id,
+        )
+    )
+    db.add(
+        Bitacora(
+            usuario_id=usuario.id,
+            tabla_afectada=_TABLA,
+            registro_id=orden.id,
+            accion="Cancelacion",
+            detalle=(
+                f"Orden {orden.id} cancelada desde {etapa_anterior}. "
+                f"Motivo: {payload.motivo}"
+            ),
+        )
+    )
+
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo cancelar la orden",
+        ) from exc
+
+    db.refresh(orden)
+    return orden_visible(orden, usuario)
+
+
+@router.post(
     "/{orden_id}/registrar-avance",
     response_model=OrdenDetalleOut,
     summary="Registrar avance del mecanico",
@@ -504,6 +720,11 @@ def registrar_avance(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"La orden {orden_id} esta dada de baja",
+        )
+    if orden.requiere_autorizacion:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La orden requiere autorización antes de continuar el trabajo",
         )
 
     etapa_anterior = orden.estado
@@ -691,7 +912,7 @@ def registrar_avance(
             diag = getattr(original, "diag", None)
             mensaje = getattr(diag, "message_primary", None) or str(original)
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=mensaje,
             ) from exc
         raise HTTPException(

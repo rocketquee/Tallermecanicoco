@@ -16,6 +16,10 @@ export async function iniciarSesion(
   return data
 }
 
+export async function cerrarSesionServidor(): Promise<void> {
+  await api.post('/logout')
+}
+
 export async function obtenerUsuarioActual(): Promise<LoginResponse['usuario']> {
   const { data } =
     await api.get<LoginResponse['usuario']>('/login/me')

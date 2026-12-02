@@ -20,7 +20,7 @@ detección de exportaciones sin uso y compilación real (`npm run build`).
 | Base de datos | **Completa** | 21 tablas, 6 triggers, 24 llaves foráneas, datos de prueba. |
 | Backend | **Parcial** | 32 operaciones sobre 9 módulos (incluye `/` y `/salud`). Faltan los routers de pagos, facturación y autorizaciones. |
 | Frontend | **Parcial** | 13 pantallas funcionales y 4 rutas que muestran “Próximamente”. |
-| Pruebas automatizadas | **Ausente** | `backend/tests/` existe, pero no contiene pruebas. |
+| Pruebas automatizadas | **Implementadas y ampliadas** | 77 pruebas unitarias y HTTP, integraciones con rollback y workflow de CI para backend/frontend. |
 | Documentación | **Completa** | Reporte en Markdown y PDF, diagrama E-R interactivo, ADR, requisitos. |
 
 **Conclusión.** El núcleo operativo —clientes, vehículos, órdenes, inventario y usuarios—
@@ -54,7 +54,7 @@ Estas cuatro rutas están declaradas en `frontend/src/App.tsx` y usan la pantall
 | ID | Ruta | Módulo | Tablas que ya existen | Qué falta |
 |---|---|---|---|---|
 | PEN-27 | `/pagos` | Pagos y cobranza | `pagos` | Registrar anticipos, parcialidades y liquidaciones; calcular saldo; validar que la suma no exceda el total; recibo imprimible. |
-| PEN-28 | `/facturacion` | Facturación CFDI 4.0 | `facturas` | Captura de datos fiscales, generación de XML/PDF, timbrado con PAC, cancelación y registro de UUID. |
+| PEN-28 | ~~`/facturacion`~~ **Resuelto en modo DEMO (Bloque 9).** | `facturas`, `routers/facturacion.py`, `pages/facturacion/` | Cierre/entrega, saldo, snapshot CFDI, XML/HTML y cancelación. El timbrado real con PAC queda como fase futura (FAC-06). |
 | PEN-29 | `/autorizaciones` | Autorizaciones por monto | `autorizaciones` | Umbral configurable, flujo de solicitud y aprobación, bloqueo de la orden hasta autorizar, historial. |
 | PEN-30 | `/reportes` | Reportes e indicadores | — (consultas) | Reportes de ingresos, carga por mecánico, tiempos por etapa, inventario y clientes; exportación a Excel y PDF. |
 
@@ -73,7 +73,7 @@ y queda cubierta por la matriz de permisos de `docs/reporte-practica.md`.
 | PEN-01 | ~~**Botón para avanzar etapa** desde la interfaz de Administrador y Recepción.~~ **Resuelto:** botón en `DetalleOrden` para Administrador y Mecánico. | `DetalleOrden.tsx` usa `avanzarEtapa()` y recarga los totales. | — |
 | PEN-02 | ~~**Alta de mano de obra (servicios) en la orden.**~~ **Resuelto:** `registrar-avance` acepta `servicios[]` y escribe `detalle_orden.servicio_id`. | `routers/ordenes.py` inserta la mano de obra y `_recalcular_totales()` suma piezas + mano de obra + IVA. | — |
 | PEN-03 | **Asignar o cambiar mecánico** después de crear la orden. | `OrdenCreate` acepta `mecanico_id`, pero no hay endpoint de actualización ni selector en `DetalleOrden`. | El responsable queda fijo desde el alta; si falta, la orden no se asigna nunca. |
-| PEN-04 | **Cancelar una orden con motivo.** | El estado `Cancelado` existe en el `ENUM`; no hay endpoint ni botón. | Las órdenes abandonadas se quedan ocupando bahía. |
+| PEN-04 | ~~**Cancelar una orden con motivo.**~~ **Resuelto (Bloque 9).** | `POST /ordenes/{id}/cancelar` y `CancelarOrdenModal`: motivo obligatorio, historial y bitácora, sin borrado físico. | — |
 | PEN-05 | **Editar una orden** (falla reportada, prioridad). | No hay `PUT /ordenes/{id}`. | Corregir un dato obliga a crear otra orden. |
 | PEN-06 | **Fotos del vehículo** en las tres etapas (ingreso, proceso, entrega). | Existe el modelo `fotos_vehiculo`, la carpeta `backend/storage/fotos` y `UPLOAD_DIR` en `.env`, pero **no hay endpoint de carga ni UI**. | Sin evidencia visual del estado del auto al recibirlo y entregarlo. |
 | PEN-07 | **Pólizas de seguro** del vehículo. | Modelo `polizas_seguro` creado; sin CRUD ni pantalla. | Se capturan a mano fuera del sistema. |
@@ -127,14 +127,14 @@ y queda cubierta por la matriz de permisos de `docs/reporte-practica.md`.
 
 | ID | Tema | Detalle | Prioridad |
 |---|---|---|---|
-| PEN-31 | **Pruebas automatizadas** | `backend/tests/` solo tiene `__init__.py`. No hay `pytest` en `requirements.txt` ni pruebas de API con `TestClient`. | Alta |
+| PEN-31 | **Pruebas automatizadas** | **Resuelto (Bloque 8):** 57 pruebas con `unittest` y API con `TestClient`; transacciones, finanzas, permisos e integración con rollback. Detalle en `docs/bloque-8-pruebas.md`. | Alta |
 | PEN-32 | **Capa de servicios** | La lógica vive en `routers/ordenes.py` (23 KB, 5 endpoints y 9 funciones auxiliares). `app/services/` está reservada y documentada, pero vacía. | Media |
 | PEN-33 | **Migraciones** | `alembic` está en `requirements.txt`, pero no existe carpeta `alembic/` ni versiones. El esquema se aplica con `sql/`. | Media |
 | PEN-34 | **CORS** | No hay `CORSMiddleware`. En desarrollo funciona por el proxy de Vite; un despliegue con frontend y API en dominios distintos fallaría. | Media |
 | PEN-35 | **Manejo global de errores** | Cada router repite `try/except SQLAlchemyError`. Conviene un *exception handler* único y respuestas homogéneas. | Media |
 | PEN-36 | **Logging** | Solo hay `print` en el *lifespan*. No hay logs estructurados ni correlación de peticiones. | Baja |
 | PEN-37 | **Documentación duplicada** | `documentacion-tecnica/reporte-practica.md` (119 KB) convive con `docs/reporte-practica.md`. Hay que decidir cuál es la fuente de verdad y archivar la otra. | Baja |
-| PEN-38 | **Integración continua** | No hay flujo que ejecute `tsc`, `eslint` y `pytest` en cada push. | Baja |
+| PEN-38 | **Integración continua** | **Resuelto:** `.github/workflows/calidad.yml` ejecuta las pruebas del backend, ESLint y compilación del frontend en cada `push` y `pull_request`. | Baja |
 | PEN-39 | **Código muerto** | `python-multipart` y `UPLOAD_DIR` están instalados/configurados pero sin uso hasta implementar PEN-06. | Baja |
 
 ---
@@ -145,7 +145,7 @@ y queda cubierta por la matriz de permisos de `docs/reporte-practica.md`.
 |---|---|---|
 | **1. Cierre operativo** | Que una orden pueda cobrarse completa y cerrarse. | PEN-03 → PEN-04 (PEN-02 y PEN-01 resueltos; PEN-24 solo lectura) |
 | **2. Dinero** | Cobrar y facturar. | PEN-27 (pagos) → PEN-29 (autorizaciones) → PEN-28 (facturación) |
-| **3. Abasto** | Reponer inventario con proveedores reales. | PEN-14 (compra desde la alerta) → recepción de compra que sume stock → PEN-12 |
+| **3. Abasto** | Reponer inventario con proveedores reales. | Recepción de compra que suma stock **resuelta (Bloque 10)**; falta PEN-14 (compra desde la alerta) |
 | **4. Visibilidad** | Reportes, bitácora y evidencia fotográfica. | PEN-30 (reportes) → PEN-21 → PEN-06 → PEN-08 → PEN-13 |
 | **5. Calidad** | Sostenibilidad del sistema. | PEN-31 (pruebas) → PEN-38 (CI) → PEN-33 (migraciones) → PEN-36/PEN-37/PEN-39 |
 
@@ -163,7 +163,7 @@ y queda cubierta por la matriz de permisos de `docs/reporte-practica.md`.
 - [ ] Una factura se timbra, se guarda el UUID y se puede cancelar.
 - [ ] Los usuarios se crean, cambian de rol y se desactivan desde Configuración.
 - [ ] El login se bloquea en el servidor tras N intentos fallidos.
-- [ ] Existen pruebas automatizadas de los flujos críticos y corren en CI.
+- [x] Existen pruebas automatizadas de los flujos críticos y corren en CI.
 - [ ] `README.md` y `docs/pendientes.md` reflejan el estado real.
 
 ---

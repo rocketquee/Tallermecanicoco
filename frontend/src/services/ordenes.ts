@@ -44,6 +44,24 @@ export async function avanzarEtapa(ordenId: number): Promise<Orden> {
   return data
 }
 
+/** Edita falla y equipo de mecánicos en una sola transacción. */
+export async function actualizarOrden(
+  ordenId: number,
+  payload: { falla_reportada?: string | null; mecanico_ids?: number[] },
+): Promise<OrdenDetalle> {
+  const { data } = await api.put<OrdenDetalle>(`/ordenes/${ordenId}`, payload)
+  return data
+}
+
+/** Cancela una orden con motivo, sin borrar su historial. Solo Administrador. */
+export async function cancelarOrden(
+  ordenId: number,
+  motivo: string,
+): Promise<Orden> {
+  const { data } = await api.post<Orden>(`/ordenes/${ordenId}/cancelar`, { motivo })
+  return data
+}
+
 /** Detalle completo de una orden (cliente, vehiculo, conceptos y totales). */
 export async function obtenerOrden(ordenId: number): Promise<OrdenDetalle> {
   const { data } = await api.get<OrdenDetalle>(`/ordenes/${ordenId}`)

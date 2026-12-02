@@ -33,7 +33,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.core.privacidad import cliente_visible, ficha_visible
-from app.models import Cliente, Vehiculo
+from app.models import Bitacora, Cliente, Vehiculo
 from app.schemas.clientes import (
     CategoriaCliente,
     ClienteConVehiculos,
@@ -139,13 +139,32 @@ def listar_clientes(
     description=(
         "Ficha del cliente con sus vehiculos vigentes. Para el rol Mecanico "
         "se ocultan precios y, si el cliente es confidencial, sus datos "
-        "personales (SEG-17)."
+        "personales (SEG-17). Registra en bitácora si se consulta un cliente confidencial (SEG-20)."
     ),
 )
 def obtener_cliente(
     cliente_id: int, usuario: UsuarioActual, db: Session = Depends(get_db)
 ) -> ClienteConVehiculos:
     cliente = _cliente_o_404(db, cliente_id, con_vehiculos=True)
+
+    # SEG-20: Auditoría de lecturas confidenciales
+    # Registrar cuando Mecánico o Recepción acceden a un cliente confidencial
+    if cliente.confidencial and usuario.rol in ("Mecanico", "Recepcion"):
+        try:
+            db.add(
+                Bitacora(
+                    usuario_id=usuario.id,
+                    tabla_afectada="clientes",
+                    registro_id=cliente.id,
+                    accion="Consulta_Confidencial",
+                    detalle=f"Consulta a ficha de cliente confidencial ({cliente.nombre}) por {usuario.rol} {usuario.nombre}",
+                )
+            )
+            db.commit()
+        except Exception:
+            # No fallar la petición si falla la bitácora
+            db.rollback()
+
     return ficha_visible(cliente, usuario)
 
 

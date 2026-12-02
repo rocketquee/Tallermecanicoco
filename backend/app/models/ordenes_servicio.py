@@ -1,6 +1,6 @@
-"""Modelo de la tabla ordenes_servicio (ORD-01 a ORD-13).
+"""Modelo de la tabla ordenes_servicio (ORD-01 a ORD-13 + Bloque 12 premium).
 
-Refleja exactamente el DDL de sql/04_ordenes.sql.
+Refleja exactamente el DDL de sql/04_ordenes.sql + sql/12_modulo_premium.sql (relaciones).
 """
 
 from datetime import datetime
@@ -25,15 +25,22 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.autorizaciones import Autorizacion
+    from app.models.citas import Cita
     from app.models.clientes import Cliente
     from app.models.compras import Compra
+    from app.models.danos_vehiculo import DanoVehiculo
     from app.models.detalle_orden import DetalleOrden
+    from app.models.encuestas_satisfaccion import EncuestaSatisfaccion
     from app.models.facturas import Factura
     from app.models.fotos_vehiculo import FotoVehiculo
     from app.models.historial_etapas import HistorialEtapa
+    from app.models.inspecciones import Inspeccion
     from app.models.mecanicos import Mecanico
+    from app.models.notas_orden import NotaOrden
     from app.models.orden_mecanicos import OrdenMecanico
     from app.models.pagos import Pago
+    from app.models.prestamos_cortesia import PrestamoCortesia
+    from app.models.tiempos_trabajo import TiempoTrabajo
     from app.models.vehiculos import Vehiculo
 
 
@@ -55,7 +62,7 @@ class OrdenServicio(Base):
         Index("idx_ordenes_fecha", "created_at"),
         Index("idx_ordenes_requiere_autorizacion", "requiere_autorizacion"),
         {
-            "comment": "Órdenes de servicio con sus cuatro etapas y totales (ORD-01 a ORD-13)",
+            "comment": "Órdenes de servicio con sus cuatro etapas y totales (ORD-01 a ORD-13 + premium)",
         },
     )
 
@@ -173,6 +180,19 @@ class OrdenServicio(Base):
     # Historial inmutable de cambios de etapa (ORD-06).
     historial: Mapped[list["HistorialEtapa"]] = relationship(
         back_populates="orden"
+    )
+
+    # Bloque 12: módulo premium
+    citas: Mapped[list["Cita"]] = relationship(back_populates="orden")
+    inspecciones: Mapped[list["Inspeccion"]] = relationship(back_populates="orden")
+    danos: Mapped[list["DanoVehiculo"]] = relationship(back_populates="orden")
+    prestamos_cortesia: Mapped[list["PrestamoCortesia"]] = relationship(
+        back_populates="orden"
+    )
+    tiempos_trabajo: Mapped[list["TiempoTrabajo"]] = relationship(back_populates="orden")
+    notas: Mapped[list["NotaOrden"]] = relationship(back_populates="orden")
+    encuesta: Mapped[Optional["EncuestaSatisfaccion"]] = relationship(
+        back_populates="orden", uselist=False
     )
 
     def __repr__(self) -> str:

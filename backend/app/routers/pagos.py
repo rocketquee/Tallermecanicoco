@@ -20,7 +20,7 @@ Reglas de captura (PAG-03, PAG-04)
 * ``Liquidacion`` debe cubrir exactamente el saldo restante.
 """
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import UsuarioActual, requiere_roles
-from app.models import Bitacora, OrdenServicio, Pago
+from app.models import Bitacora, OrdenServicio, Pago, Parametro
 from app.schemas.ordenes import EstadoOrden
 from app.schemas.pagos import (
     CobranzaOut,
@@ -60,6 +60,19 @@ _CENTAVO = Decimal("0.01")
 def _dinero(valor: Decimal) -> Decimal:
     """Redondea a centavos con el criterio contable habitual."""
     return valor.quantize(_CENTAVO, rounding=ROUND_HALF_UP)
+
+
+def _umbral_piezas_caras(db: Session) -> Decimal:
+    valor = db.scalar(
+        select(Parametro.valor).where(
+            Parametro.clave == "umbral_piezas_caras",
+            Parametro.activo.is_(True),
+        )
+    )
+    try:
+        return Decimal(valor) if valor is not None else Decimal("25000")
+    except (TypeError, ValueError, InvalidOperation):
+        return Decimal("25000")
 
 
 def _saldo_out(orden_id: int, saldo: SaldoOrden) -> SaldoOrdenOut:
@@ -94,6 +107,7 @@ def _consulta_orden():
         selectinload(OrdenServicio.cliente),
         selectinload(OrdenServicio.vehiculo),
     )
+
 
 
 def _orden_o_404(db: Session, orden_id: int) -> OrdenServicio:
@@ -241,6 +255,7 @@ def registrar_pago(
     # orden: el segundo espera y valida contra el saldo ya actualizado.
     orden = db.scalars(
         select(OrdenServicio)
+        .options(selectinload(OrdenServicio.cliente))
         .where(OrdenServicio.id == payload.orden_id)
         .with_for_update()
     ).first()
@@ -283,6 +298,24 @@ def registrar_pago(
                 f"El monto {monto} MXN supera el saldo pendiente "
                 f"{saldo.saldo} MXN de la orden {orden.id}"
             ),
+        )
+
+    total_piezas = Decimal(orden.total_piezas or 0)
+    if saldo.numero_pagos == 0 and total_piezas > _umbral_piezas_caras(db):
+        anticipo_minimo = _dinero(total_piezas * Decimal("0.50"))
+        if payload.tipo != "Anticipo" or monto < anticipo_minimo:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Las piezas superan el umbral. El primer cobro debe ser "
+                    f"Anticipo de al menos {anticipo_minimo} MXN"
+                ),
+            )
+
+    if payload.tipo == "Parcialidad" and not orden.cliente.permite_pagos_parciales:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El cliente no está autorizado para pagos parciales",
         )
 
     if payload.tipo == "Anticipo" and saldo.numero_pagos > 0:

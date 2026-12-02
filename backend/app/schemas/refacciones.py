@@ -34,6 +34,7 @@ class RefaccionDisponibleOut(BaseModel):
     stock_minimo: int
     es_especial: bool
     activo: bool
+    proveedor_id: Optional[int] = None
 
 
 class RefaccionCreateIn(BaseModel):

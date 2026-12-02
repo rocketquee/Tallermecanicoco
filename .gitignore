@@ -32,6 +32,11 @@ dist-ssr/
 *.sql.gz
 dumps/
 
+# Playwright local (binarios y resultados)
+.playwright-browsers/
+playwright-report/
+test-results/
+
 # Logs y temporales
 *.log
 *.tmp

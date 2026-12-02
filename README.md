@@ -2,7 +2,7 @@
 
 Sistema web de gestión para **Apex Elite Motorsport**, un taller especializado en autos de lujo. Concentra clientes VIP, vehículos, órdenes de servicio, inventario, usuarios, proveedores/compras y bitácora en un solo lugar, con permisos por rol y trazabilidad completa. La operación actual vive en libretas y Excel; este sistema la ordena y protege la discreción de clientes que son figuras públicas.
 
-> **Estado:** Núcleo operativo funcional de punta a punta. La base de datos PostgreSQL (21 tablas), la API con FastAPI + JWT y el frontend con React + TypeScript están implementados para clientes, vehículos, órdenes, inventario, usuarios y proveedores/compras. Los módulos de pagos, facturación, autorizaciones y reportes se construirán en la siguiente fase.
+> **Estado:** Sistema funcional con 34 tablas base y 6 vistas. Incluye clientes, vehículos, órdenes, inventario, proveedores, pagos, autorizaciones, módulo Premium y facturación CFDI 4.0 ficticia para desarrollo. La facturación real con PAC y el flujo completo de recepción de compras quedan para fases posteriores.
 
 ## Stack tecnológico
 
@@ -27,19 +27,20 @@ Convenciones de base de datos: nombres en español y `snake_case`, dinero en `NU
 - **Órdenes de servicio.** Alta de orden en estado `Recibido`, tablero por bahías, detalle con conceptos y totales, avance de etapa desde el detalle y registro de avance del mecánico con mano de obra y consumo de refacciones. Los totales (piezas + mano de obra con descuento VIP + IVA) los calcula siempre el backend mediante la función `sp_calcular_total_orden`.
 - **Inventario.** Catálogo con existencias, alerta de stock bajo, alta de refacciones, baja lógica, surtido con movimiento y asiento en bitácora.
 - **Usuarios.** Listado y restablecimiento de contraseña, exclusivo del Administrador.
-- **Proveedores y compras.** Directorio con país, contacto, moneda y días de entrega; alta y edición de proveedores; órdenes de compra con folio, estado, fecha estimada de llegada y totales en la moneda del proveedor y en MXN. Las compras nacen en `Borrador` y quedan auditadas.
+- **Proveedores y compras.** Directorio con país, contacto, moneda y días de entrega; alta y edición de proveedores; órdenes de compra con folio, fecha estimada y totales en moneda original y MXN. Flujo completo `Borrador → Aprobada → Enviada → Recibida`, anticipo del 50 % cuando aplica y aumento de inventario sin duplicar recepciones.
 - **Panel principal.** Indicadores reales: autos en taller, órdenes por etapa, listas para entrega, clientes, valor en custodia (solo Administrador), refacciones por reponer, pendientes y últimas órdenes.
 - **Trazabilidad.** Bitácora de operaciones e historial de etapas por orden.
 - **Rutinas SQL.** Función `fn_valor_en_custodia()` para calcular el valor de los autos en el taller, y función `sp_calcular_total_orden()` para el desglose de importes.
+- **Pagos y autorizaciones.** Anticipos, parcialidades, liquidaciones, saldos, aprobación por monto y autorización de entrega con saldo.
+- **Facturación DEMO.** Cierre y entrega de órdenes, snapshot CFDI 4.0, XML/HTML imprimible y cancelación con motivo. Los documentos son ficticios y no tienen validez fiscal.
+- **Reportes y módulo Premium.** Reportes exportables, citas, inspecciones, fotos, autos de cortesía, recordatorios y encuestas.
 
 ### Pendiente para siguientes fases
 
-- Pagos, anticipos, saldos y autorizaciones por monto.
-- Facturación CFDI 4.0 y timbrado con PAC.
-- Recepción de compras que incremente el inventario automáticamente.
-- Reportes exportables a Excel y PDF.
-- Fotos del vehículo y pólizas de seguro.
-- Seguridad a nivel de fila (SEG-19) y auditoría de lecturas confidenciales (SEG-20).
+- Datos fiscales reales y timbrado con PAC.
+- Generación automática de compras desde alertas de stock.
+- Pólizas de seguro y catálogos administrativos pendientes.
+- Seguridad a nivel de fila (SEG-19), revocación de JWT y auditoría integral de lecturas confidenciales (SEG-20).
 
 ## Requisitos previos
 
@@ -88,15 +89,20 @@ psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/08_datos_prueba_ex
 psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/09_avance_mecanico.sql
 psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/10_proveedores_demo.sql
 psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/11_procedimientos_funciones.sql
+psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/12_modulo_premium.sql
+psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/13_datos_demo_premium.sql
+psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/14_refrescar_fechas_demo.sql
+psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/15_cierre_modulo_premium.sql
+psql -U postgres -d autopulse_elite -v ON_ERROR_STOP=1 -f sql/16_facturacion_cfdi_demo.sql
 ```
 
-> Los bloques `07` y `08` son datos de ejemplo y solo deben ejecutarse en desarrollo.
+> Los bloques `07`, `08`, `13` y `14` son datos de ejemplo y solo deben ejecutarse en desarrollo. El bloque `15` es una migración obligatoria para las bases que ya tenían aplicado el módulo premium.
 
 > Si `psql` no está en el `PATH`, usa la ruta completa, por ejemplo
 > `"C:\Program Files\PostgreSQL\16\bin\psql.exe"`. Si el servicio no está corriendo,
 > inícialo con `Get-Service *postgres*` y `Start-Service <nombre-del-servicio>`.
 
-Verifica que se hayan creado las 21 tablas y las dos rutinas del bloque 11:
+Verifica que se hayan creado las 34 tablas base y las dos rutinas del bloque 11:
 
 ```powershell
 psql -U postgres -d autopulse_elite -c "\dt"
@@ -163,7 +169,7 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/salud
 - Salud: <http://127.0.0.1:8000/api/v1/salud>
 - Swagger: <http://127.0.0.1:8000/docs>
 
-La respuesta de `/api/v1/salud` debe incluir `"estado": "ok"`, la versión de PostgreSQL y `"tablas": 21`.
+La respuesta de `/api/v1/salud` debe incluir `"estado": "ok"`, la versión de PostgreSQL y `"tablas": 40` (34 tablas base y 6 vistas).
 
 ### 5. Arrancar el frontend
 
@@ -188,11 +194,20 @@ npm run preview   # sirve dist/ localmente (opcional)
 > Requisitos del frontend: Node.js 22 o superior y npm 10 o superior. Si `npm run dev` muestra
 > `ECONNREFUSED` o `502`, el backend no está escuchando en el puerto 8000.
 
+### 6. Ejecutar las pruebas del backend
+
+La suite normal no necesita PostgreSQL ni modifica datos. Desde `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+La estrategia y el avance del Bloque 8 están documentados en `docs/bloque-8-pruebas.md`. El workflow `.github/workflows/calidad.yml` ejecuta las mismas pruebas, ESLint y la compilación del frontend en cada `push` y `pull_request`, sin conectarse a Aiven.
+
 ## Usuarios de prueba
 
-El script `sql/07_datos_prueba.sql` crea tres usuarios. Todos usan la misma contraseña:
-
-**Contraseña:** `AutoPulse2026!`
+El script `sql/07_datos_prueba.sql` crea tres usuarios de ejemplo:
 
 | Correo | Nombre | Rol | Qué puede ver |
 |---|---|---|---|
@@ -200,7 +215,16 @@ El script `sql/07_datos_prueba.sql` crea tres usuarios. Todos usan la misma cont
 | `ana.torres@pizarrogarage.mx` | Ana Torres | Recepción | Clientes, vehículos, órdenes e inventario; sin configuración |
 | `luis.ramirez@pizarrogarage.mx` | Luis Ramírez | Mecánico | Solo sus órdenes, placas y trabajo; sin precios ni clientes confidenciales |
 
-> En producción, cambia estas contraseñas desde **Configuración → Usuarios → Restablecer contraseña**.
+> **IMPORTANTE**: En el script de datos de prueba se asigna una contraseña genérica.
+> **Antes de cualquier despliegue a producción DEBES cambiar todas las contraseñas.**
+> Usa el script dedicado:
+> ```bash
+> cd backend
+> python scripts/cambiar_passwords.py
+> ```
+> Este script pide interactivamente la nueva contraseña para cada usuario,
+> genera hash scrypt seguro y registra el cambio en bitácora.
+> También puedes restablecer contraseñas desde **Configuración → Usuarios** (solo Administrador).
 
 ## Rutas del frontend y permisos
 
@@ -219,8 +243,10 @@ El script `sql/07_datos_prueba.sql` crea tres usuarios. Todos usan la misma cont
 | `/inventario` | Inventario | ✓ | ✓ | — |
 | `/proveedores` | Proveedores y compras | ✓ | ✓ | — |
 | `/configuracion` | Usuarios y contraseñas | ✓ | — | — |
-| `/autorizaciones` | Próximamente | ✓ | ✓ | — |
-| `/pagos`, `/facturacion`, `/reportes` | Próximamente | ✓ | — | — |
+| `/autorizaciones` | Autorizaciones por monto | ✓ | ✓ | — |
+| `/pagos` | Pagos y cobranza | ✓ | — | — |
+| `/facturacion` | Facturación CFDI 4.0 DEMO | ✓ | — | — |
+| `/reportes` | Reportes e indicadores | ✓ | — | — |
 
 Las rutas inexistentes muestran una pantalla **404** en lugar de redirigir en silencio. Las rutas sin permiso redirigen al panel principal; el backend vuelve a validar el rol en cada petición.
 
@@ -241,6 +267,12 @@ Las rutas inexistentes muestran una pantalla **404** en lugar de redirigir en si
 | `GET` | `/api/v1/ordenes/{id}` | Detalle con conceptos y totales |
 | `POST` | `/api/v1/ordenes/{id}/avanzar-etapa` | Avance lineal de etapa y recálculo de totales |
 | `POST` | `/api/v1/ordenes/{id}/registrar-avance` | Diagnóstico, mano de obra, refacciones y nueva etapa |
+| `POST` | `/api/v1/ordenes/{id}/cancelar` | Cancelar orden con motivo (Administrador) |
+| `GET` | `/api/v1/facturas` | Historial de comprobantes DEMO |
+| `POST` | `/api/v1/facturas/orden/{id}` | Generar CFDI DEMO y entregar orden |
+| `POST` | `/api/v1/facturas/orden/{id}/autorizar-saldo` | Autorizar entrega con saldo |
+| `GET` | `/api/v1/facturas/{id}/xml`, `/documento` | Descargar XML o HTML DEMO |
+| `POST` | `/api/v1/facturas/{id}/cancelar` | Cancelar comprobante sin borrarlo |
 | `GET` | `/api/v1/refacciones` | Catálogo de refacciones |
 | `POST` | `/api/v1/refacciones` | Alta de refacción (Administrador y Recepción) |
 | `PUT` | `/api/v1/refacciones/{id}` | Edición y baja lógica (`activo = false`) |
@@ -252,6 +284,9 @@ Las rutas inexistentes muestran una pantalla **404** en lugar de redirigir en si
 | `GET/PUT` | `/api/v1/proveedores/{id}` | Consultar y editar proveedor |
 | `GET/POST` | `/api/v1/compras` | Listar compras y registrar una (Administrador) |
 | `GET` | `/api/v1/compras/{id}` | Detalle de la compra con sus líneas |
+| `POST` | `/api/v1/compras/{id}/aprobar` | Aprobar borrador con usuario y fecha |
+| `POST` | `/api/v1/compras/{id}/enviar` | Enviar al proveedor validando anticipo |
+| `POST` | `/api/v1/compras/{id}/recibir` | Recibir mercancía y aumentar inventario |
 
 La documentación interactiva con esquemas completos está en `/docs` y el contrato OpenAPI en `/openapi.json`.
 
@@ -292,7 +327,12 @@ Apex-Elite-Motorsport/
 │   ├── 08_datos_prueba_extra.sql
 │   ├── 09_avance_mecanico.sql
 │   ├── 10_proveedores_demo.sql
-│   └── 11_procedimientos_funciones.sql
+│   ├── 11_procedimientos_funciones.sql
+│   ├── 12_modulo_premium.sql
+│   ├── 13_datos_demo_premium.sql
+│   ├── 14_refrescar_fechas_demo.sql
+│   ├── 15_cierre_modulo_premium.sql
+│   └── 16_facturacion_cfdi_demo.sql
 ├── backend/
 │   ├── app/
 │   │   ├── main.py                 # FastAPI, arranque y registro de routers

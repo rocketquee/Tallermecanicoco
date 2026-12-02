@@ -11,6 +11,9 @@
 | [reporte-practica.pdf](reporte-practica.pdf) | Versión imprimible del reporte, con portada, índice y numeración de páginas. Lista para entregar. |
 | [guia-capturas-ingenieria.md](guia-capturas-ingenieria.md) | Guion de las capturas de ingeniería inversa, diagrama E-R en 3FN, ejecución de rutinas en psql o pgAdmin y valor en custodia en el Dashboard. |
 | [pendientes.md](pendientes.md) | Auditoría del sistema: módulos incompletos, deuda técnica y criterio para declararlo 100 % funcional (PEN-01 a PEN-39). |
+| [bloque-8-pruebas.md](bloque-8-pruebas.md) | Estrategia, ejecución y avance del Bloque 8: pruebas y estabilización. |
+| [bloque-9-facturacion.md](bloque-9-facturacion.md) | Alcance y avance del Bloque 9: cierre de órdenes y facturación CFDI 4.0. |
+| [bloque-10-compras.md](bloque-10-compras.md) | Flujo completo de compras: aprobar, enviar, recibir y aumentar inventario. |
 | [diagrama-er-interactivo.html](diagrama-er-interactivo.html) | Diagrama E-R navegable: 21 tablas, 218 columnas, panel de atributos y relaciones, y descarga en PNG. |
 | [guia-capturas.md](../documentacion-tecnica/guia-capturas.md) | Guion detallado de las 47 capturas que demuestran el sistema en funcionamiento. |
 
@@ -31,6 +34,11 @@ Los scripts de `sql/` se ejecutan en orden y reproducen el esquema completo:
 | `sql/09_avance_mecanico.sql` | Columna `ordenes_servicio.diagnostico` para el reporte de avance del mecánico |
 | `sql/10_proveedores_demo.sql` | Cuatro proveedores mexicanos de ejemplo en MXN (PRV-01, PRV-02, PRV-09) |
 | `sql/11_procedimientos_funciones.sql` | `sp_calcular_total_orden` y `fn_valor_en_custodia` (ORD-10, VEH-07, REP-01) |
+| `sql/12_modulo_premium.sql` | Tablas y vistas del módulo Premium |
+| `sql/13_datos_demo_premium.sql` | Catálogos y datos de demostración Premium |
+| `sql/14_refrescar_fechas_demo.sql` | Renovación de fechas de datos DEMO |
+| `sql/15_cierre_modulo_premium.sql` | Combustible al devolver autos de cortesía |
+| `sql/16_facturacion_cfdi_demo.sql` | Snapshot CFDI DEMO y cancelación de facturas |
 
 ## Regenerar el PDF
 

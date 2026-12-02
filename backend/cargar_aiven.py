@@ -7,8 +7,19 @@ Uso (PowerShell, desde la carpeta ``backend``)::
 
 El script lee las credenciales de ``backend/.env`` (DB_HOST, DB_PORT, DB_USER,
 DB_PASSWORD, DB_NAME y DB_SSLMODE), ejecuta en orden los archivos
-``01_*.sql`` ... ``11_*.sql`` de la carpeta ``sql/`` y se detiene en el primer
+``01_*.sql`` ... ``17_*.sql`` de la carpeta ``sql/`` y se detiene en el primer
 error. Cada archivo maneja su propia transaccion (BEGIN/COMMIT).
+
+Bloques 01-11: nucleo operativo (clientes, vehiculos, ordenes, inventario,
+usuarios, proveedores/compras, finanzas, seguridad).
+Bloque 12: modulo premium (catalogo marcas/modelos, citas, inspecciones,
+danos, fotos con metadatos, autos de cortesia, cronometro, notas, recordatorios,
+encuestas).
+Bloque 13: datos de demo del modulo premium.
+Bloque 14: refresco de fechas de datos demo (idempotente, re-ejecutable).
+Bloque 15: cierre del modulo premium (combustible al devolver cortesias).
+Bloque 16: snapshots CFDI demo y trazabilidad de cancelacion de facturas.
+Bloque 17: claves SAT por servicio/refaccion para preparar CFDI real.
 """
 
 from __future__ import annotations
@@ -30,7 +41,7 @@ SQL_DIR = BASE_DIR.parent / "sql"
 # Archivos numerados: 01_catalogos.sql, 02_vehiculos.sql, ...
 PATRON_SCRIPT = re.compile(r"^(\d{2})_.*\.sql$", re.IGNORECASE)
 PRIMER_BLOQUE = 1
-ULTIMO_BLOQUE = 11
+ULTIMO_BLOQUE = 17
 
 
 def _es_host_local(host: str) -> bool:
@@ -57,7 +68,9 @@ def cargar_configuracion() -> dict[str, Any]:
         )
 
     host = os.environ["DB_HOST"].strip()
-    usuario = os.environ["DB_USER"].strip()
+    # La aplicación usa un rol limitado para RLS; las migraciones conservan
+    # credenciales administrativas separadas si están definidas.
+    usuario = os.getenv("DB_ADMIN_USER", os.environ["DB_USER"]).strip()
     base = os.environ["DB_NAME"].strip()
 
     try:
@@ -84,7 +97,7 @@ def cargar_configuracion() -> dict[str, Any]:
         "application_name": "cargar_aiven",
     }
 
-    password = os.getenv("DB_PASSWORD", "")
+    password = os.getenv("DB_ADMIN_PASSWORD", os.getenv("DB_PASSWORD", ""))
     if password:
         parametros["password"] = password
     if sslmode:

@@ -1,4 +1,4 @@
-"""Modelo de la tabla mecanicos (ORD-09, REP-03, SEG-01).
+"""Modelo de la tabla mecanicos (ORD-09, REP-03, SEG-01 + Bloque 12 premium).
 
 Refleja exactamente el DDL de sql/01_catalogos.sql.
 """
@@ -12,8 +12,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
+    from app.models.citas import Cita
     from app.models.orden_mecanicos import OrdenMecanico
     from app.models.ordenes_servicio import OrdenServicio
+    from app.models.tiempos_trabajo import TiempoTrabajo
     from app.models.usuarios import Usuario
 
 
@@ -24,7 +26,7 @@ class Mecanico(Base):
     __table_args__ = (
         Index("idx_mecanicos_nombre", "nombre"),
         {
-            "comment": "Catálogo de mecánicos del taller (ORD-09, REP-03, SEG-01)",
+            "comment": "Catálogo de mecánicos del taller (ORD-09, REP-03, SEG-01 + tiempos premium)",
         },
     )
 
@@ -67,6 +69,12 @@ class Mecanico(Base):
     )
     # Un mecanico puede tener (o no) un usuario de acceso al sistema.
     usuarios: Mapped[list["Usuario"]] = relationship(back_populates="mecanico")
+
+    # Bloque 12: agenda y cronómetro de trabajo
+    citas: Mapped[list["Cita"]] = relationship(back_populates="mecanico")
+    tiempos_trabajo: Mapped[list["TiempoTrabajo"]] = relationship(
+        back_populates="mecanico"
+    )
 
     def __repr__(self) -> str:
         return f"<Mecanico id={self.id} nombre={self.nombre!r}>"

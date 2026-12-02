@@ -20,6 +20,7 @@ from app.schemas.clientes import ClienteConVehiculos, ClienteOut
 from app.schemas.ordenes import (
     ClienteOrdenOut,
     DetalleOrdenOut,
+    MecanicoOrdenOut,
     OrdenDetalleOut,
     OrdenOut,
     VehiculoOrdenOut,
@@ -98,14 +99,30 @@ def ficha_visible(
 def vehiculo_visible(vehiculo: Vehiculo, usuario: Usuario) -> VehiculoOut:
     """Vehiculo listo para responder segun el rol.
 
-    Las placas, VIN, marca, modelo y kilometraje se conservan porque son
-    necesarios para trabajar; el valor estimado es un dato economico y el
-    Mecanico nunca lo ve (SEG-18).
+    Las placas, VIN, marca, modelo, kilometraje y ficha técnica se conservan
+    porque son necesarios para trabajar; el valor estimado es un dato economico
+    y el Mecanico nunca lo ve (SEG-18).
     """
     datos = VehiculoOut.model_validate(vehiculo)
     if usuario.rol == ROL_MECANICO:
         datos = datos.model_copy(update={"valor_aproximado": None})
     return datos
+
+
+def vehiculo_mecanico_editable(vehiculo: Vehiculo) -> dict:
+    """
+    Devuelve solo los campos que el Mecánico puede editar en un vehículo
+    de sus órdenes asignadas (sin valor_aproximado, sin identificación).
+    """
+    return {
+        "motor": vehiculo.motor,
+        "transmision": vehiculo.transmision,
+        "traccion": vehiculo.traccion,
+        "combustible": vehiculo.combustible,
+        "color_interior": vehiculo.color_interior,
+        "notas_tecnicas": vehiculo.notas_tecnicas,
+        "kilometraje_entrada": vehiculo.kilometraje_entrada,
+    }
 
 
 def orden_visible(orden: OrdenServicio, usuario: Usuario) -> OrdenOut:
@@ -138,6 +155,7 @@ def orden_visible(orden: OrdenServicio, usuario: Usuario) -> OrdenOut:
         mecanico_id=orden.mecanico_id,
         mecanico_nombre=orden.mecanico.nombre if orden.mecanico else None,
         total=orden.total,
+        motivo_cancelacion=orden.motivo_cancelacion,
         created_at=orden.created_at,
         updated_at=orden.updated_at,
         activo=orden.activo,
@@ -217,11 +235,17 @@ def orden_detalle_visible(
         ),
         mecanico_id=orden.mecanico_id,
         mecanico_nombre=orden.mecanico.nombre if orden.mecanico else None,
+        mecanicos_participantes=[
+            MecanicoOrdenOut(id=asignacion.mecanico.id, nombre=asignacion.mecanico.nombre)
+            for asignacion in orden.asignaciones
+            if asignacion.activo and asignacion.mecanico is not None
+        ],
         total_piezas=None if es_mecanico else orden.total_piezas,
         total_mano_obra=None if es_mecanico else orden.total_mano_obra,
         subtotal=None if es_mecanico else orden.subtotal,
         iva=None if es_mecanico else orden.iva,
         total=None if es_mecanico else orden.total,
+        motivo_cancelacion=orden.motivo_cancelacion,
         detalles=lineas,
         created_at=orden.created_at,
         updated_at=orden.updated_at,

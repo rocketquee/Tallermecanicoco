@@ -31,6 +31,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -80,6 +81,9 @@ class Factura(Base):
     forma_pago: Mapped[str | None] = mapped_column(String(10))
     metodo_pago: Mapped[str | None] = mapped_column(String(10))
     motivo_cancelacion: Mapped[str | None] = mapped_column(Text)
+    datos_cfdi: Mapped[dict | None] = mapped_column(JSONB)
+    cancelada_por: Mapped[str | None] = mapped_column(String(150))
+    fecha_cancelacion: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )

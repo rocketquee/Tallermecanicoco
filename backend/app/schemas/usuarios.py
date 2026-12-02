@@ -25,6 +25,22 @@ class UsuarioAdminOut(BaseModel):
     activo: bool
 
 
+class UsuarioCreateIn(BaseModel):
+    nombre: str = Field(..., min_length=3, max_length=150)
+    correo: str = Field(..., min_length=3, max_length=150)
+    password: str = Field(..., min_length=8, max_length=128)
+    rol: RolUsuario
+    mecanico_id: Optional[int] = Field(None, gt=0)
+
+
+class UsuarioUpdateIn(BaseModel):
+    nombre: Optional[str] = Field(None, min_length=3, max_length=150)
+    correo: Optional[str] = Field(None, min_length=3, max_length=150)
+    rol: Optional[RolUsuario] = None
+    mecanico_id: Optional[int] = Field(None, gt=0)
+    activo: Optional[bool] = None
+
+
 class RestablecerPasswordIn(BaseModel):
     """Nueva contraseña definida por el administrador."""
 

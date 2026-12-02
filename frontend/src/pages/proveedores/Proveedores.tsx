@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
+  LoaderCircle,
+  PackageCheck,
   PackageSearch,
   Pencil,
   Plus,
   RefreshCw,
+  Send,
   ShoppingCart,
   Store,
   Truck,
@@ -19,7 +23,7 @@ import { EstadoTabla } from '../../components/ui/EstadoTabla'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { formatearFechaCorta, formatearMoneda } from '../../lib/formato'
-import { listarCompras } from '../../services/compras'
+import { aprobarCompra, enviarCompra, listarCompras, recibirCompra } from '../../services/compras'
 import { mensajeDeError } from '../../services/errores'
 import { listarProveedores } from '../../services/proveedores'
 import type {
@@ -159,6 +163,7 @@ export function Proveedores() {
   )
   const [modalCompra, setModalCompra] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [procesandoCompra, setProcesandoCompra] = useState<number | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -303,6 +308,32 @@ export function Proveedores() {
     setAviso(mensaje)
     setRecargaCompras((valor) => valor + 1)
     setPestana('compras')
+  }
+
+  async function ejecutarAccionCompra(
+    compra: Compra,
+    accion: 'aprobar' | 'enviar' | 'recibir',
+  ) {
+    setProcesandoCompra(compra.id)
+    setErrorCompras(null)
+    setAviso(null)
+    try {
+      if (accion === 'aprobar') await aprobarCompra(compra.id)
+      else if (accion === 'enviar') await enviarCompra(compra.id)
+      else await recibirCompra(compra.id)
+
+      const mensajes = {
+        aprobar: `Compra CMP-${String(compra.id).padStart(4, '0')} aprobada.`,
+        enviar: `Compra CMP-${String(compra.id).padStart(4, '0')} enviada al proveedor.`,
+        recibir: `Compra CMP-${String(compra.id).padStart(4, '0')} recibida; inventario actualizado.`,
+      }
+      setAviso(mensajes[accion])
+      setRecargaCompras((valor) => valor + 1)
+    } catch (fallo) {
+      setErrorCompras(mensajeDeError(fallo, `No se pudo ${accion} la compra.`))
+    } finally {
+      setProcesandoCompra(null)
+    }
   }
 
   function recargar() {
@@ -685,6 +716,9 @@ export function Proveedores() {
                     >
                       Total
                     </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium sm:px-5">
+                      Acciones
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -749,6 +783,27 @@ export function Proveedores() {
                               {formatearMoneda(Number(compra.total_mxn))}
                             </p>
                           )}
+                      </td>
+                      <td className="px-4 py-4 text-right sm:px-5">
+                        {procesandoCompra === compra.id ? (
+                          <LoaderCircle className="ml-auto h-4 w-4 animate-spin text-muted" />
+                        ) : compra.estado === 'Borrador' ? (
+                          <Boton variante="secundario" onClick={() => void ejecutarAccionCompra(compra, 'aprobar')}>
+                            <Check className="h-3.5 w-3.5" />Aprobar
+                          </Boton>
+                        ) : compra.estado === 'Aprobada' ? (
+                          <Boton variante="secundario" onClick={() => void ejecutarAccionCompra(compra, 'enviar')}>
+                            <Send className="h-3.5 w-3.5" />Enviar
+                          </Boton>
+                        ) : compra.estado === 'Enviada' ? (
+                          <Boton onClick={() => void ejecutarAccionCompra(compra, 'recibir')}>
+                            <PackageCheck className="h-3.5 w-3.5" />Recibir
+                          </Boton>
+                        ) : compra.estado === 'Recibida' ? (
+                          <span className="text-[10px] text-positive">Inventario actualizado</span>
+                        ) : (
+                          <span className="text-faint">—</span>
+                        )}
                       </td>
                     </tr>
                   ))}
