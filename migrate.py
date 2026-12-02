@@ -21,7 +21,7 @@ DB_NAME = "autopulse_elite"
 # DB_HOST = "apex-elite-db-jonnatanm20-c649.k.aivencloud.com"
 # DB_PORT = 19151
 # DB_USER = "avnadmin"
-# DB_PASSWORD = "AVNS_K0GzUpQ8vTCnaQSQ4vZ"
+# DB_PASSWORD se lee de la variable de entorno DB_PASSWORD o .env
 # DB_NAME = "defaultdb"
 # DB_SSLMODE = "require"
 
