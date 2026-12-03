@@ -1245,7 +1245,7 @@ export function DetalleOrden() {
                         >
                           <Camera className="h-3.5 w-3.5" />
                           {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
-                        </Botón>
+                        </Boton>
                       )}
                       {/* Mostrar indicador de permiso */}
                       {!puedeSubirFotos && (
