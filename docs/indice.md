@@ -16,6 +16,15 @@
 | [bloque-10-compras.md](bloque-10-compras.md) | Flujo completo de compras: aprobar, enviar, recibir y aumentar inventario. |
 | [diagrama-er-interactivo.html](diagrama-er-interactivo.html) | Diagrama E-R navegable: 21 tablas, 218 columnas, panel de atributos y relaciones, y descarga en PNG. |
 | [guia-capturas.md](../documentacion-tecnica/guia-capturas.md) | Guion detallado de las 47 capturas que demuestran el sistema en funcionamiento. |
+| [casos-uso.md](casos-uso.md) | Casos de uso simplificados (flowchart LR, sin note/classDef). |
+
+## Enlace al original
+
+| Documento | URL |
+|---|---|
+| [Repositorio principal](https://github.com/rocketquee/fis-2026-e03-XALTIL/blob/main/docs/indice.md) | GitHub main branch |
+| [Repositorio principal](https://github.com/rocketquee/fis-2026-e03-XALTIL/blob/main/docs/requisitos.md) | Requisitos principales |
+| [Repositorio principal](https://github.com/rocketquee/fis-2026-e03-XALTIL/blob/main/docs/erd.md) | Diagrama E-R |
 
 ## Scripts SQL
 
