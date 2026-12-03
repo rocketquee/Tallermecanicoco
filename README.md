@@ -419,3 +419,5 @@ Para obtener el PDF desde el HTML: abre `docs/reporte-final.html`, pulsa `Ctrl +
 - **Jonnatan Martinez Aquino** — Diseño de base de datos y desarrollo.
 
 Este proyecto se distribuye bajo la licencia **MIT**.
+U l t i m a   a c t u a l i z a c i o n :   1 2 / 0 3 / 2 0 2 6   1 0 : 5 5 : 4 1  
+ 
