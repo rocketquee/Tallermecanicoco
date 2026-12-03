@@ -41,6 +41,9 @@ services:
         value: defaultdb
       - key: DB_SSLMODE
         value: require
+      - key: PGPASSWORD
+        sync: false
+        value: AVNS_K0GzUpQ8vTCnaQSQ4vZ
 
       # --- Seguridad ---
       - key: RLS_ENABLED
