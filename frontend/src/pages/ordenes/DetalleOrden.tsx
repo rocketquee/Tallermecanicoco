@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, useParams } from 'react-router-dom'
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Ban,
@@ -24,38 +21,42 @@ import {
   User,
   Wrench,
 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useParams } from 'react-router-dom'
+import { GaleriaFotos } from '../../components/fotos/GaleriaFotos'
+import { SubirFotos } from '../../components/fotos/SubirFotos'
 import { Boton } from '../../components/ui/Boton'
-import { clasesBoton } from '../../components/ui/estilosBoton'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
+import { clasesBoton } from '../../components/ui/estilosBoton'
 import { EtiquetaOrden } from '../../components/ui/EtiquetaOrden'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { formatearFechaCorta, formatearMoneda } from '../../lib/formato'
 import { etapasSiguientes, etiquetaEtapa } from '../../lib/ordenes-taller'
-import { mensajeDeError } from '../../services/errores'
-import { avanzarEtapa, obtenerOrden } from '../../services/ordenes'
-import { listarInspecciones, obtenerPlantilla } from '../../services/inspecciones'
-import { listarDanos } from '../../services/danos'
-import { listarTiempos, obtenerTiempoAbierto, detenerTiempo } from '../../services/tiempos'
-import { listarNotas } from '../../services/notas'
 import { listarHistorialOrden } from '../../services/auditoria'
-import type { ClienteOrden, OrdenDetalle, VehiculoOrden } from '../../types/ordenes'
-import type { Inspeccion, PlantillaPunto } from '../../types/inspecciones'
-import type { DanoVehiculo } from '../../types/danos'
-import type { TiempoTrabajo, TiempoAbierto } from '../../types/tiempos'
-import type { NotaOrden } from '../../types/notas'
+import { listarDanos } from '../../services/danos'
+import { mensajeDeError } from '../../services/errores'
+import { listarInspecciones, obtenerPlantilla } from '../../services/inspecciones'
+import { listarNotas } from '../../services/notas'
+import { avanzarEtapa, obtenerOrden } from '../../services/ordenes'
+import { detenerTiempo, listarTiempos, obtenerTiempoAbierto } from '../../services/tiempos'
 import type { HistorialEtapa } from '../../types/auditoria'
+import type { DanoVehiculo } from '../../types/danos'
+import type { Inspeccion, PlantillaPunto } from '../../types/inspecciones'
+import type { NotaOrden } from '../../types/notas'
+import type { ClienteOrden, OrdenDetalle, VehiculoOrden } from '../../types/ordenes'
+import type { TiempoAbierto, TiempoTrabajo } from '../../types/tiempos'
 import { CancelarOrdenModal } from './CancelarOrdenModal'
-import { EditarOrdenModal } from './EditarOrdenModal'
-import { GaleriaFotos } from '../../components/fotos/GaleriaFotos'
-import { SubirFotos } from '../../components/fotos/SubirFotos'
 import {
-  InspeccionPanel,
   DanoPanel,
+  InspeccionPanel,
   NotaPanel,
   TiempoAbiertoPanel,
   TiemposListado,
 } from './DetalleOrdenTabs'
+import { EditarOrdenModal } from './EditarOrdenModal'
 
 const numeroOrden = (id: number) => `ORD-${String(id).padStart(4, '0')}`
 
@@ -795,6 +796,17 @@ export function DetalleOrden() {
     orden.estado !== 'Entregado' &&
     orden.estado !== 'Cancelado'
 
+  const esAdminORecepcion =
+    usuario?.rol === 'Administrador' || usuario?.rol === 'Recepcion'
+  const mecanicoIdUsuario = usuario?.mecanico_id ?? null
+  const esMecanicoAsignado =
+    usuario?.rol === 'Mecanico' &&
+    mecanicoIdUsuario !== null &&
+    (orden.mecanico_id === mecanicoIdUsuario ||
+      orden.mecanicos_participantes.some((m) => m.id === mecanicoIdUsuario))
+  const podeVerFotos = esAdminORecepcion || esMecanicoAsignado
+    const podeSubirFotos = orden.activo && podeVerFotos
+
   async function alAvanzarEtapa() {
     if (!orden || !siguiente) {
       return
@@ -1131,7 +1143,7 @@ export function DetalleOrden() {
               descripcion="Inspección de Recepción y Multipunto. Los puntos en Urgente generan recomendaciones para el Administrador."
             />
             {/* Mostrar recomendación para Admin si hay puntos Urgentes */}
-            {usuario.rol === 'Administrador' && (
+            {usuario?.rol === 'Administrador' && (
               <div className="rounded-panel border border-amber-500/30 bg-amber-500/10 p-4 mb-4">
                 <div className="flex items-start gap-3">
                   <AlertTriangle className="mt-1 h-4 w-4 text-amber-400 shrink-0" />
@@ -1149,9 +1161,11 @@ export function DetalleOrden() {
                       {inspecciones.map((insp) => {
                         const puntosUrgentes = insp.puntos.filter((p) => p.estado === 'Urgente')
                         if (puntosUrgentes.length === 0) return null
-                        const categoria = insp.tipo === 'Recepcion' 
-                          ? 'Recepción' 
-                          : plantillaMultipunto.find((p) => p.punto === puntosUrgentes[0]?.punto)?.categoria || 'Multipunto'
+                        const categoria = puntosUrgentes.length > 0
+                          ? insp.tipo === 'Recepcion'
+                            ? 'Recepción'
+                            : plantillaMultipunto.find((p) => p.punto === puntosUrgentes[0]?.punto)?.categoria || 'Multipunto'
+                          : ''
                         return (
                           <div key={insp.id} className="flex items-center justify-between">
                             <span className="text-amber-300">{categoria}</span>
@@ -1160,7 +1174,7 @@ export function DetalleOrden() {
                             </span>
                           </div>
                         )
-                      })}
+                      }).filter(Boolean)}
                     </div>
                   </div>
                 </div>
@@ -1177,14 +1191,17 @@ export function DetalleOrden() {
               </div>
             ) : (
               <div className="space-y-5">
-                {inspecciones.map((insp) => (
-                  <InspeccionPanel
-                    key={insp.id}
-                    inspeccion={insp}
-                    plantilla={insp.tipo === 'Recepcion' ? plantillaRecepcion : plantillaMultipunto}
-                    usuario={usuario!}
-                  />
-                ))}
+                {inspecciones.map((insp) => {
+                  const esRecepcion = insp.tipo === 'Recepcion'
+                  return (
+                    <InspeccionPanel
+                      key={insp.id}
+                      inspeccion={insp}
+                      plantilla={esRecepcion ? plantillaRecepcion : plantillaMultipunto}
+                      usuario={usuario!}
+                    />
+                  )
+                })}
               </div>
             )}
           </Panel>
@@ -1220,20 +1237,9 @@ export function DetalleOrden() {
       )}
 
       {/* Tab: Fotos */}
-      {/* Variables determinadas fuera del JSX para evitar error TS1109 */}
-      const esAdminORecepcion = usuario.rol === 'Administrador' || usuario.rol === 'Recepcion';
-      const esMecanicoConOrden = usuario.rol === 'Mecanico' && usuario.mecanico_id !== null;
-      const tieneAsignacionActiva = orden.asignaciones.some(
-        (a) => a.mecanico_id === usuario.mecanico_id && a.activo
-      );
-      const podeSubirFotos = esAdminORecepcion || esMecanicoConOrden || tieneAsignacionActiva;
-
       {tabActiva === 'fotos' && (
         <div role="tabpanel" id="panel-fotos" aria-labelledby="tab-fotos" className="lg:col-span-2">
           <div className="space-y-5">
-            {/* Determinar si el usuario puede subir fotos a esta orden */}
-            {puedeSubirFotos && (
-
             {orden.activo && (
               <Panel>
                 <PanelCabecera
@@ -1241,7 +1247,7 @@ export function DetalleOrden() {
                   descripcion="Captura fotos de ingreso, proceso y entrega; máximo 30 por orden."
                   extra={
                     <>
-                      {puedeSubirFotos && (
+                      {podeSubirFotos && (
                         <Boton
                           variante="secundario"
                           onClick={() => setMostrarSubirFotos((valor) => !valor)}
@@ -1250,8 +1256,7 @@ export function DetalleOrden() {
                           {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
                         </Boton>
                       )}
-                      {/* Mostrar indicador de permiso */}
-                      {!puedeSubirFotos && (
+                      {!podeSubirFotos && (
                         <span className="text-[10px] text-faint">
                           Sin permiso para subir fotos a esta orden
                         </span>
@@ -1259,7 +1264,7 @@ export function DetalleOrden() {
                     </>
                   }
                 />
-                {mostrarSubirFotos && puedeSubirFotos && (
+                {mostrarSubirFotos && podeSubirFotos && (
                   <div className="px-5 pb-5">
                     <SubirFotos
                       ordenId={orden.id}
@@ -1272,7 +1277,7 @@ export function DetalleOrden() {
                     />
                   </div>
                 )}
-                {!puedeSubirFotos && (
+                {!podeSubirFotos && (
                   <div className="text-center py-8 text-faint">
                     <AlertTriangle className="h-10 w-10 mx-auto mb-2 text-muted" />
                     <p>No tiene permisos para subir fotos a esta orden.</p>
@@ -1281,7 +1286,7 @@ export function DetalleOrden() {
               </Panel>
             )}
             {/* Mostrar galería: puede ver si puede subir O es Admin, o Recepcion siempre */}
-            {puedeSubirFotos || usuario.rol === 'Administrador' || usuario.rol === 'Recepcion' ? (
+            {podeSubirFotos || usuario?.rol === 'Administrador' || usuario?.rol === 'Recepcion' ? (
               <GaleriaFotos key={recargaFotos} ordenId={orden.id} />
             ) : (
               <div className="text-center py-8 text-faint">
