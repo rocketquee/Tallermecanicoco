@@ -1220,16 +1220,19 @@ export function DetalleOrden() {
       )}
 
       {/* Tab: Fotos */}
+      {/* Variables determinadas fuera del JSX para evitar error TS1109 */}
+      const esAdminORecepcion = usuario.rol === 'Administrador' || usuario.rol === 'Recepcion';
+      const esMecanicoConOrden = usuario.rol === 'Mecanico' && usuario.mecanico_id !== null;
+      const tieneAsignacionActiva = orden.asignaciones.some(
+        (a) => a.mecanico_id === usuario.mecanico_id && a.activo
+      );
+      const podeSubirFotos = esAdminORecepcion || esMecanicoConOrden || tieneAsignacionActiva;
+
       {tabActiva === 'fotos' && (
         <div role="tabpanel" id="panel-fotos" aria-labelledby="tab-fotos" className="lg:col-span-2">
           <div className="space-y-5">
-            {/* Determinar si el usuario puede subir fotos a estaorden */
-            const esAdminORecepcion = usuario.rol === 'Administrador' || usuario.rol === 'Recepcion';
-            const esMecanicoConOrden = usuario.rol === 'Mecanico' && usuario.mecanico_id !== null;
-            const tieneAsignacionActiva = orden.asignaciones.some(
-              (a) => a.mecanico_id === usuario.mecanico_id && a.activo
-            );
-            const podeSubirFotos = esAdminORecepcion || esMecanicoConOrden || tieneAsignacionActiva;
+            {/* Determinar si el usuario puede subir fotos a esta orden */}
+            {puedeSubirFotos && (
 
             {orden.activo && (
               <Panel>
