@@ -133,8 +133,8 @@ export function InspeccionPanel({
                             </Boton>
                           </div>
                           {esNoAplica ? (
-                            <Boton size="sm" variante="secundario" className="h-8 w-8">
-                              <span className="text-[8px]">No aplica</span>
+                            <Boton size="sm" variante="secundario" className="h-8 w-8 flex items-center justify-center">
+                              <span className="text-[10px] font-medium">No aplica</span>
                             </Boton>
                           ) : (
                             <span
