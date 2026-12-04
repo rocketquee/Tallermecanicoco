@@ -1,0 +1,2 @@
+cd /d "%~dp0"
+.\.venv\Scripts\python.exe -c "import secrets, string; chars = string.ascii_letters + string.digits + '_-.!'; [print(f'Password {i+1}: ' + ''.join(secrets.choice(chars) for _ in range(16))) for i in range(3)]"
