@@ -240,7 +240,7 @@ export function Citas() {
       <EncabezadoPagina
         etiqueta="Recepción"
         titulo="Agenda de citas"
-        descripcion="Semana del {format(semanaInicio, 'd MMM', { locale: es })} – {format(endOfWeek(semanaInicio, { weekStartsOn: 1 }), 'd MMM yyyy', { locale: es })}"
+        descripcion={`Semana del ${format(semanaInicio, 'd MMM', { locale: es })} – ${format(endOfWeek(semanaInicio, { weekStartsOn: 1 }), 'd MMM yyyy', { locale: es })}`}
         acciones={
           <>
             <button onClick={semanaAnterior} className={clasesBoton('secundario')} title="Semana anterior">
@@ -340,7 +340,7 @@ export function Citas() {
                   disabled={guardando}
                 >
                   <option value="">Sin especificar</option>
-                  {marcas.map(m => <option key={m.id} value={m.nombre}>{m.nombre} {m.es_lujo && '💎'}</option>)}
+                  {marcas.map(m => <option key={m.id} value={m.nombre}>{m.nombre} {m.es_lujo && ''}</option>)}
                 </CampoSelect>
               </div>
 
