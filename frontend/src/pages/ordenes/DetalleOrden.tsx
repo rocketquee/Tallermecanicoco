@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Ban,
@@ -21,42 +24,38 @@ import {
   User,
   Wrench,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Link, useParams } from 'react-router-dom'
-import { GaleriaFotos } from '../../components/fotos/GaleriaFotos'
-import { SubirFotos } from '../../components/fotos/SubirFotos'
 import { Boton } from '../../components/ui/Boton'
-import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { clasesBoton } from '../../components/ui/estilosBoton'
+import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EtiquetaOrden } from '../../components/ui/EtiquetaOrden'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { formatearFechaCorta, formatearMoneda } from '../../lib/formato'
 import { etapasSiguientes, etiquetaEtapa } from '../../lib/ordenes-taller'
-import { listarHistorialOrden } from '../../services/auditoria'
-import { listarDanos } from '../../services/danos'
 import { mensajeDeError } from '../../services/errores'
-import { listarInspecciones, obtenerPlantilla } from '../../services/inspecciones'
-import { listarNotas } from '../../services/notas'
 import { avanzarEtapa, obtenerOrden } from '../../services/ordenes'
-import { detenerTiempo, listarTiempos, obtenerTiempoAbierto } from '../../services/tiempos'
-import type { HistorialEtapa } from '../../types/auditoria'
-import type { DanoVehiculo } from '../../types/danos'
-import type { Inspeccion, PlantillaPunto } from '../../types/inspecciones'
-import type { NotaOrden } from '../../types/notas'
+import { listarInspecciones, obtenerPlantilla } from '../../services/inspecciones'
+import { listarDanos } from '../../services/danos'
+import { listarTiempos, obtenerTiempoAbierto, detenerTiempo } from '../../services/tiempos'
+import { listarNotas } from '../../services/notas'
+import { listarHistorialOrden } from '../../services/auditoria'
 import type { ClienteOrden, OrdenDetalle, VehiculoOrden } from '../../types/ordenes'
-import type { TiempoAbierto, TiempoTrabajo } from '../../types/tiempos'
+import type { Inspeccion, PlantillaPunto } from '../../types/inspecciones'
+import type { DanoVehiculo } from '../../types/danos'
+import type { TiempoTrabajo, TiempoAbierto } from '../../types/tiempos'
+import type { NotaOrden } from '../../types/notas'
+import type { HistorialEtapa } from '../../types/auditoria'
 import { CancelarOrdenModal } from './CancelarOrdenModal'
+import { EditarOrdenModal } from './EditarOrdenModal'
+import { GaleriaFotos } from '../../components/fotos/GaleriaFotos'
+import { SubirFotos } from '../../components/fotos/SubirFotos'
 import {
-  DanoPanel,
   InspeccionPanel,
+  DanoPanel,
   NotaPanel,
   TiempoAbiertoPanel,
   TiemposListado,
 } from './DetalleOrdenTabs'
-import { EditarOrdenModal } from './EditarOrdenModal'
 
 const numeroOrden = (id: number) => `ORD-${String(id).padStart(4, '0')}`
 
@@ -796,17 +795,6 @@ export function DetalleOrden() {
     orden.estado !== 'Entregado' &&
     orden.estado !== 'Cancelado'
 
-  const esAdminORecepcion =
-    usuario?.rol === 'Administrador' || usuario?.rol === 'Recepcion'
-  const mecanicoIdUsuario = usuario?.mecanico_id ?? null
-  const esMecanicoAsignado =
-    usuario?.rol === 'Mecanico' &&
-    mecanicoIdUsuario !== null &&
-    (orden.mecanico_id === mecanicoIdUsuario ||
-      orden.mecanicos_participantes.some((m) => m.id === mecanicoIdUsuario))
-  const podeVerFotos = esAdminORecepcion || esMecanicoAsignado
-    const podeSubirFotos = orden.activo && podeVerFotos
-
   async function alAvanzarEtapa() {
     if (!orden || !siguiente) {
       return
@@ -1142,44 +1130,6 @@ export function DetalleOrden() {
               titulo="Inspecciones"
               descripcion="Inspección de Recepción y Multipunto. Los puntos en Urgente generan recomendaciones para el Administrador."
             />
-            {/* Mostrar recomendación para Admin si hay puntos Urgentes */}
-            {usuario?.rol === 'Administrador' && (
-              <div className="rounded-panel border border-amber-500/30 bg-amber-500/10 p-4 mb-4">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-1 h-4 w-4 text-amber-400 shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-[12px] text-amber-400">
-                      Recomendación: punto(s) urgente(s) detectado(s) en la inspección
-                    </p>
-                    <p className="text-[11px] text-amber-300 mt-1">
-                      Revisar los puntos marcados en rojo y asignar las acciones necesarias.
-                    </p>
-                  </div>
-                  <div className="mt-3 p-3 rounded-panel border border-amber-500/50 bg-amber-500/10">
-                    <h5 className="text-[10px] font-semibold tracking-wide uppercase text-amber-400 mb-2">Puntos Urgentes</h5>
-                    <div className="space-y-1 text-[11px]">
-                      {inspecciones.map((insp) => {
-                        const puntosUrgentes = insp.puntos.filter((p) => p.estado === 'Urgente')
-                        if (puntosUrgentes.length === 0) return null
-                        const categoria = puntosUrgentes.length > 0
-                          ? insp.tipo === 'Recepcion'
-                            ? 'Recepción'
-                            : plantillaMultipunto.find((p) => p.punto === puntosUrgentes[0]?.punto)?.categoria || 'Multipunto'
-                          : ''
-                        return (
-                          <div key={insp.id} className="flex items-center justify-between">
-                            <span className="text-amber-300">{categoria}</span>
-                            <span className="text-amber-400 font-medium">
-                              {puntosUrgentes.map((p) => p.punto).join(', ')}
-                            </span>
-                          </div>
-                        )
-                      }).filter(Boolean)}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
             {cargandoInspecciones ? (
               <div className="flex items-center justify-center py-8">
                 <LoaderCircle className="h-6 w-6 animate-spin text-muted" />
@@ -1191,17 +1141,14 @@ export function DetalleOrden() {
               </div>
             ) : (
               <div className="space-y-5">
-                {inspecciones.map((insp) => {
-                  const esRecepcion = insp.tipo === 'Recepcion'
-                  return (
-                    <InspeccionPanel
-                      key={insp.id}
-                      inspeccion={insp}
-                      plantilla={esRecepcion ? plantillaRecepcion : plantillaMultipunto}
-                      usuario={usuario!}
-                    />
-                  )
-                })}
+                {inspecciones.map((insp) => (
+                  <InspeccionPanel
+                    key={insp.id}
+                    inspeccion={insp}
+                    plantilla={insp.tipo === 'Recepcion' ? plantillaRecepcion : plantillaMultipunto}
+                    usuario={usuario!}
+                  />
+                ))}
               </div>
             )}
           </Panel>
@@ -1246,25 +1193,13 @@ export function DetalleOrden() {
                   titulo="Evidencia fotográfica"
                   descripcion="Captura fotos de ingreso, proceso y entrega; máximo 30 por orden."
                   extra={
-                    <>
-                      {podeSubirFotos && (
-                        <Boton
-                          variante="secundario"
-                          onClick={() => setMostrarSubirFotos((valor) => !valor)}
-                        >
-                          <Camera className="h-3.5 w-3.5" />
-                          {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
-                        </Boton>
-                      )}
-                      {!podeSubirFotos && (
-                        <span className="text-[10px] text-faint">
-                          Sin permiso para subir fotos a esta orden
-                        </span>
-                      )}
-                    </>
+                    <Boton variante="secundario" onClick={() => setMostrarSubirFotos((valor) => !valor)}>
+                      <Camera className="h-3.5 w-3.5" />
+                      {mostrarSubirFotos ? 'Ocultar carga' : 'Subir fotos'}
+                    </Boton>
                   }
                 />
-                {mostrarSubirFotos && podeSubirFotos && (
+                {mostrarSubirFotos && (
                   <div className="px-5 pb-5">
                     <SubirFotos
                       ordenId={orden.id}
@@ -1277,23 +1212,9 @@ export function DetalleOrden() {
                     />
                   </div>
                 )}
-                {!podeSubirFotos && (
-                  <div className="text-center py-8 text-faint">
-                    <AlertTriangle className="h-10 w-10 mx-auto mb-2 text-muted" />
-                    <p>No tiene permisos para subir fotos a esta orden.</p>
-                  </div>
-                )}
               </Panel>
             )}
-            {/* Mostrar galería: puede ver si puede subir O es Admin, o Recepcion siempre */}
-            {podeSubirFotos || usuario?.rol === 'Administrador' || usuario?.rol === 'Recepcion' ? (
-              <GaleriaFotos key={recargaFotos} ordenId={orden.id} />
-            ) : (
-              <div className="text-center py-8 text-faint">
-                <AlertTriangle className="h-10 w-10 mx-auto mb-2 text-muted" />
-                <p>No tiene permisos para ver las fotos de esta orden.</p>
-              </div>
-            )}
+            <GaleriaFotos key={recargaFotos} ordenId={orden.id} />
           </div>
         </div>
       )}
