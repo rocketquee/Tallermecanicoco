@@ -443,7 +443,7 @@ const marcasFiltradas = marcas.filter((m) =>
                   <option value="">Selecciona una marca o escribe 'Otro'</option>
                   {marcasFiltradas.map((m) => (
                     <option key={m.id} value={m.nombre}>
-                      {m.nombre} {m.es_lujo && '💎'}
+                      {m.nombre} {m.es_lujo && ''}
                     </option>
                   ))}
                   <option value="Otro">Otro (escribir manualmente)</option>
