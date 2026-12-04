@@ -4,6 +4,7 @@ import { Activity, Menu } from 'lucide-react'
 import { CargadorTaller } from '../ui/CargadorTaller'
 import { Sidebar } from './Sidebar'
 import { useAuth } from '../../context/useAuth'
+import { ErrorBoundary } from '../layout/ErrorBoundary'
 
 const CLAVE_COLAPSADO = 'autopulse-sidebar-colapsado'
 
@@ -114,7 +115,9 @@ export function Layout() {
               />
             }
           >
-            <Outlet context={{ abrirMenu }} />
+            <ErrorBoundary key={ubicacion.pathname}>
+              <Outlet context={{ abrirMenu }} />
+            </ErrorBoundary>
           </Suspense>
         </main>
       </div>
