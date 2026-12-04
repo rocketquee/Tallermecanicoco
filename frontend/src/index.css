@@ -205,3 +205,24 @@ select option {
     margin: 14mm;
   }
 }
+
+/* --- Selects with dark theme colors (Windows native selects) --- */
+select {
+  color-scheme: dark;
+}
+
+select option,
+select optgroup {
+  background-color: var(--color-panel);
+  color: var(--color-foreground);
+}
+
+select option:checked {
+  background-color: var(--color-line);
+  color: var(--color-foreground);
+}
+
+select option:hover {
+  background-color: var(--color-line-strong);
+  color: var(--color-foreground);
+}
