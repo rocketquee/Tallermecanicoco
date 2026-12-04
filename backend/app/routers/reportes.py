@@ -11,7 +11,7 @@ Reportes exportables a Excel y PDF:
 Solo Administrador.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 from typing import Annotated, List, Optional
@@ -328,7 +328,7 @@ def reporte_ordenes_retrasadas(
             cliente=o.cliente.nombre if o.cliente else "N/A",
             vehiculo=f"{o.vehiculo.placas} - {o.vehiculo.marca} {o.vehiculo.modelo}" if o.vehiculo else "N/A",
             etapa_actual=o.estado,
-            dias_en_etapa=(ahora - o.updated_at).days,
+            dias_en_etapa=(ahora - o.updated_at).days if o.updated_at else 0,
             mecanico_nombre=o.mecanico.nombre if o.mecanico else None,
         )
         for o in ordenes
@@ -358,7 +358,7 @@ def reporte_piezas_por_pedir(
             refaccion_id=r.id,
             refaccion_nombre=r.nombre,
             stock_actual=r.stock_actual,
-            proveedor_principal=r.proveedor.nombre if r.proveedor else None,
+            proveedor_principal=r.proveedor.nombre if r.proveedor else "Sin proveedor",
             tiempo_entrega_dias=r.proveedor.tiempo_entrega_dias if r.proveedor else None,
             ordenes_esperando=0,  # Se podría calcular buscando en detalle_orden
         )
@@ -403,21 +403,22 @@ def reporte_margen_orden(
 
     resultados = []
     for o in ordenes:
-        ingreso = o.total or Decimal("0")
+        ingreso = o.total if o.total is not None else Decimal("0")
         costo_ref = Decimal("0")
         costo_mo = Decimal("0")
 
-        for d in o.detalles:
+        for d in o.detalles or []:
             if d.refaccion:
                 # Costo real: precio_compra * cantidad (en moneda original convertido)
                 # Simplificado: usamos precio_venta como proxy si no hay costo
-                costo_ref += (d.refaccion.precio_compra or d.precio_unitaria or Decimal("0")) * d.cantidad
+                ref_costo = d.refaccion.precio_compra or (d.precio_unitaria or Decimal("0"))
+                costo_ref += ref_costo * d.cantidad
             elif d.servicio:
                 costo_mo += (d.servicio.costo_mano_obra or Decimal("0")) * d.cantidad
 
         costo_total = costo_ref + costo_mo
         margen = ingreso - costo_total
-        margen_pct = float((margen / ingreso * 100) if ingreso > 0 else 0)
+        margen_pct = float((margen / ingreso * 100) if ingreso and ingreso > 0 else 0)
 
         resultados.append(ReporteMargenOrden(
             orden_id=o.id,
