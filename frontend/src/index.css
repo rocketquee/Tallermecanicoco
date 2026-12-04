@@ -59,6 +59,16 @@ body {
   color-scheme: dark;
 }
 
+/* Selects with dark theme colors */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background-color: var(--color-panel);
+  color: var(--color-foreground);
+}
+
 @layer base {
   *,
   ::before,
