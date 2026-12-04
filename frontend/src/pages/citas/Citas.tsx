@@ -340,7 +340,7 @@ export function Citas() {
                   disabled={guardando}
                 >
                   <option value="">Sin especificar</option>
-                  {marcas.map(m => <option key={m.id} value={m.nombre}>{m.nombre} {m.es_lujo && ''}</option>)}
+                  {marcas.map(m => <option key={m.id} value={m.nombre}>{m.nombre}</option>)}
                 </CampoSelect>
               </div>
 

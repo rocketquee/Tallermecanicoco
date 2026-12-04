@@ -226,3 +226,12 @@ select option:hover {
   background-color: var(--color-line-strong);
   color: var(--color-foreground);
 }
+select {
+  color-scheme: dark;
+}
+
+select option,
+select optgroup {
+  background-color: #1a1d24;
+  color: #e5e7eb;
+}

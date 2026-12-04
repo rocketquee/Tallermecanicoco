@@ -459,7 +459,7 @@ export function NuevoVehiculo() {
                   <option value="">Selecciona una marca o escribe 'Otro'</option>
                   {marcasFiltradas.map((m) => (
                     <option key={m.id} value={m.nombre}>
-                      {m.nombre} {m.es_lujo && ''}
+                      {m.nombre}
                     </option>
                   ))}
                   <option value="Otro">Otro (escribir manualmente)</option>
