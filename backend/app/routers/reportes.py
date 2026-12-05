@@ -16,8 +16,10 @@ from decimal import Decimal
 from io import BytesIO
 from typing import Annotated, List, Optional
 
+import functools
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import select, func, and_, or_, text, case
 from sqlalchemy.orm import Session, selectinload
 
@@ -50,6 +52,51 @@ router = APIRouter(
     tags=["Reportes"],
     dependencies=[Depends(get_current_user), Depends(requiere_roles("Administrador"))],
 )
+
+
+def _mensaje_error(exc: Exception) -> str:
+    """Extrae el mensaje exacto de una excepción.
+
+    SQLAlchemy envuelve el error de psycopg2; la primera línea ya trae el
+    mensaje real de PostgreSQL (p. ej. ``column "d.importe" does not exist``).
+    """
+    texto = str(exc).strip()
+    if not texto:
+        return type(exc).__name__
+    return texto.splitlines()[0]
+
+
+def _manejar_errores(nombre: str):
+    """Decorador: ante cualquier error del endpoint responde 500 con JSON.
+
+    El cuerpo es ``{"detail": "<nombre>: <mensaje exacto>"}`` para que el
+    frontend (``mensajeDeError``) muestre la causa real en vez de un
+    "Internal Server Error" genérico. Las HTTPException ya lanzadas se
+    re-lanzan tal cual.
+    """
+
+    def decorador(func):
+        @functools.wraps(func)
+        def envoltura(*args, **kwargs):
+            try:
+                return func(*args, **kwargs)
+            except HTTPException:
+                raise
+            except Exception as exc:
+                db = kwargs.get("db") or (args[0] if args else None)
+                if db is not None:
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"{nombre}: {_mensaje_error(exc)}",
+                ) from exc
+
+        return envoltura
+
+    return decorador
 
 
 def _aplicar_filtros_ordenes(stmt, filtros: Optional[ReporteFiltros]):
@@ -176,6 +223,7 @@ def _generar_pdf(datos: List[dict], titulo: str) -> BytesIO:
     summary="Ingresos y horas por mecánico",
     description="Usa vista v_horas_por_mecanico_mes y facturas para calcular ingresos.",
 )
+@_manejar_errores("ingresos_mecanico")
 def reporte_ingresos_mecanico(
     db: Session = Depends(get_db),
     mes: Annotated[Optional[date], Query(description="Mes (primer día)")] = None,
@@ -184,53 +232,51 @@ def reporte_ingresos_mecanico(
         hoy = date.today()
         mes = date(hoy.year, hoy.month, 1)
 
-    # Usar vista SQL si existe, sino calcular
-    try:
-        resultados = db.execute(text("""
-            SELECT
-                m.id as mecanico_id,
-                m.nombre as mecanico,
-                COALESCE(v.horas, 0) as horas,
-                COALESCE(v.lugar, 0) as lugar
-            FROM mecanicos m
-            LEFT JOIN v_horas_por_mecanico_mes v ON v.mecanico_id = m.id AND v.mes = :mes
-            WHERE m.activo = true
-            ORDER BY horas DESC
-        """), {"mes": mes}).fetchall()
+    resultados = db.execute(text("""
+        SELECT
+            m.id as mecanico_id,
+            m.nombre as mecanico,
+            COALESCE(v.horas, 0) as horas,
+            COALESCE(v.lugar, 0) as lugar
+        FROM mecanicos m
+        LEFT JOIN v_horas_por_mecanico_mes v ON v.mecanico_id = m.id AND v.mes = :mes
+        WHERE m.activo = true
+        ORDER BY horas DESC
+    """), {"mes": mes}).fetchall()
 
-        # Calcular ingresos por facturas entregadas en el mes
-        ingresos_por_mecanico = db.execute(text("""
-            SELECT
-                o.mecanico_id,
-                COALESCE(SUM(o.total), 0) as ingreso_total,
-                COALESCE(SUM(CASE WHEN d.refaccion_id IS NOT NULL THEN d.importe ELSE 0 END), 0) as ingreso_piezas,
-                COALESCE(SUM(CASE WHEN d.servicio_id IS NOT NULL THEN d.importe ELSE 0 END), 0) as ingreso_mano_obra,
-                COUNT(DISTINCT o.id) as ordenes_atendidas
-            FROM ordenes_servicio o
-            LEFT JOIN detalle_orden d ON d.orden_id = o.id AND d.activo = true
-            WHERE o.activo = true
-              AND o.estado = 'Entregado'
-              AND date_trunc('month', o.updated_at) = :mes
-            GROUP BY o.mecanico_id
-        """), {"mes": mes}).fetchall()
+    # Ingresos por órdenes entregadas en el mes (importe = precio_unitario * cantidad)
+    ingresos_por_mecanico = db.execute(text("""
+        SELECT
+            o.mecanico_id,
+            COALESCE(SUM(o.total), 0) as ingreso_total,
+            COALESCE(SUM(CASE WHEN d.refaccion_id IS NOT NULL THEN d.precio_unitario * d.cantidad ELSE 0 END), 0) as ingreso_piezas,
+            COALESCE(SUM(CASE WHEN d.servicio_id IS NOT NULL THEN d.precio_unitario * d.cantidad ELSE 0 END), 0) as ingreso_mano_obra,
+            COUNT(DISTINCT o.id) as ordenes_atendidas
+        FROM ordenes_servicio o
+        LEFT JOIN detalle_orden d ON d.orden_id = o.id AND d.activo = true
+        WHERE o.activo = true
+          AND o.estado = 'Entregado'
+          AND date_trunc('month', o.updated_at) = :mes
+        GROUP BY o.mecanico_id
+    """), {"mes": mes}).fetchall()
 
-        ingresos_dict = {row.mecanico_id: row for row in ingresos_por_mecanico}
+    ingresos_dict = {row.mecanico_id: row for row in ingresos_por_mecanico}
 
-        return [
+    salida = []
+    for r in resultados:
+        ing = ingresos_dict.get(r.mecanico_id)
+        salida.append(
             ReporteIngresosMecanico(
                 mecanico_id=r.mecanico_id,
                 mecanico_nombre=r.mecanico,
                 horas_trabajadas=float(r.horas or 0),
-                ordenes_atendidas=ingresos_dict.get(r.mecanico_id, type('obj', (object,), {'ordenes_atendidas': 0})()).ordenes_atendidas,
-                ingreso_total=ingresos_dict.get(r.mecanico_id, type('obj', (object,), {'ingreso_total': Decimal('0')})()).ingreso_total,
-                ingreso_piezas=ingresos_dict.get(r.mecanico_id, type('obj', (object,), {'ingreso_piezas': Decimal('0')})()).ingreso_piezas,
-                ingreso_mano_obra=ingresos_dict.get(r.mecanico_id, type('obj', (object,), {'ingreso_mano_obra': Decimal('0')})()).ingreso_mano_obra,
+                ordenes_atendidas=ing.ordenes_atendidas if ing else 0,
+                ingreso_total=ing.ingreso_total if ing else Decimal("0"),
+                ingreso_piezas=ing.ingreso_piezas if ing else Decimal("0"),
+                ingreso_mano_obra=ing.ingreso_mano_obra if ing else Decimal("0"),
             )
-            for r in resultados
-        ]
-    except Exception:
-        # Fallback si no existe la vista
-        return []
+        )
+    return salida
 
 
 @router.get(
@@ -238,6 +284,7 @@ def reporte_ingresos_mecanico(
     response_model=List[ReporteCargaTrabajo],
     summary="Carga de trabajo por mecánico",
 )
+@_manejar_errores("carga_trabajo")
 def reporte_carga_trabajo(
     db: Session = Depends(get_db),
     filtros: Annotated[Optional[ReporteFiltros], Query()] = None,
@@ -301,6 +348,7 @@ def reporte_carga_trabajo(
     response_model=List[ReporteOrdenesRetrasadas],
     summary="Órdenes con retraso (>5 días sin cambio)",
 )
+@_manejar_errores("ordenes_retrasadas")
 def reporte_ordenes_retrasadas(
     db: Session = Depends(get_db),
 ) -> List[ReporteOrdenesRetrasadas]:
@@ -340,6 +388,7 @@ def reporte_ordenes_retrasadas(
     response_model=List[ReportePiezasPorPedir],
     summary="Piezas que hay que pedir (stock <= 2)",
 )
+@_manejar_errores("piezas_por_pedir")
 def reporte_piezas_por_pedir(
     db: Session = Depends(get_db),
 ) -> List[ReportePiezasPorPedir]:
@@ -348,7 +397,6 @@ def reporte_piezas_por_pedir(
         .where(
             Refaccion.activo.is_(True),
             Refaccion.stock_actual <= 2,
-            Refaccion.es_consumible.is_(True),
         )
         .options(selectinload(Refaccion.proveedor))
     ).all()
@@ -371,6 +419,7 @@ def reporte_piezas_por_pedir(
     summary="Valor en custodia (delegado a dashboard existente)",
     description="Redirige a /dashboard/valor-custodia que ya existe.",
 )
+@_manejar_errores("valor_custodia")
 def reporte_valor_custodia(
     db: Session = Depends(get_db),
 ):
@@ -383,6 +432,7 @@ def reporte_valor_custodia(
     response_model=List[ReporteMargenOrden],
     summary="Margen por orden (costo real vs precio cobrado)",
 )
+@_manejar_errores("margen_orden")
 def reporte_margen_orden(
     db: Session = Depends(get_db),
     filtros: Annotated[Optional[ReporteFiltros], Query()] = None,
@@ -409,12 +459,11 @@ def reporte_margen_orden(
 
         for d in o.detalles or []:
             if d.refaccion:
-                # Costo real: precio_compra * cantidad (en moneda original convertido)
-                # Simplificado: usamos precio_venta como proxy si no hay costo
-                ref_costo = d.refaccion.precio_compra or (d.precio_unitaria or Decimal("0"))
+                # Costo real: precio_costo de la refacción * cantidad
+                ref_costo = d.refaccion.precio_costo or (d.precio_unitario or Decimal("0"))
                 costo_ref += ref_costo * d.cantidad
             elif d.servicio:
-                costo_mo += (d.servicio.costo_mano_obra or Decimal("0")) * d.cantidad
+                costo_mo += (d.servicio.precio_mano_obra or Decimal("0")) * d.cantidad
 
         costo_total = costo_ref + costo_mo
         margen = ingreso - costo_total
@@ -438,6 +487,12 @@ def reporte_margen_orden(
 # Exportación
 # ============================================================
 
+def _valor_custodia_lista(db: Session) -> list:
+    """Valor en custodia como lista de un modelo Pydantic (exportable)."""
+    from app.routers.dashboard import valor_custodia
+    return [valor_custodia(db)]
+
+
 @router.post(
     "/exportar",
     summary="Exportar reporte a Excel o PDF",
@@ -454,39 +509,57 @@ def exportar_reporte(
         "ordenes_retrasadas": lambda: reporte_ordenes_retrasadas(db),
         "piezas_por_pedir": lambda: reporte_piezas_por_pedir(db),
         "margen_orden": lambda: reporte_margen_orden(db, payload.filtros),
-        "valor_custodia": lambda: [type("obj", (), {"valor": db.execute(text("SELECT fn_valor_en_custodia()")).scalar() or Decimal("0")})()],
+        "valor_custodia": lambda: _valor_custodia_lista(db),
     }
 
     if payload.reporte not in reporte_funcs:
         raise HTTPException(status_code=400, detail=f"Reporte '{payload.reporte}' no soportado")
 
-    datos_objetos = reporte_funcs[payload.reporte]()
+    # Cualquier falla (consulta SQL, columna inexistente, generación del
+    # archivo) se devuelve como JSON {"error": "<mensaje exacto>"} en vez de
+    # un 500 genérico que rompe el frontend.
+    try:
+        datos_objetos = reporte_funcs[payload.reporte]()
 
-    # Convertir a lista de dicts
-    if hasattr(datos_objetos[0], "model_dump"):
-        datos = [d.model_dump() for d in datos_objetos]
-    else:
-        # Para objetos SQLAlchemy o namedtuples
-        datos = []
-        for d in datos_objetos:
-            if hasattr(d, "_mapping"):
-                datos.append(dict(d._mapping))
-            elif hasattr(d, "__dict__"):
-                datos.append({k: v for k, v in d.__dict__.items() if not k.startswith("_")})
-            else:
-                datos.append(dict(d))
+        # Convertir a lista de dicts (un reporte sin filas exporta archivo vacío)
+        if not datos_objetos:
+            datos = []
+        elif hasattr(datos_objetos[0], "model_dump"):
+            datos = [d.model_dump() for d in datos_objetos]
+        else:
+            # Para objetos SQLAlchemy o namedtuples
+            datos = []
+            for d in datos_objetos:
+                if hasattr(d, "_mapping"):
+                    datos.append(dict(d._mapping))
+                elif hasattr(d, "__dict__"):
+                    datos.append({k: v for k, v in d.__dict__.items() if not k.startswith("_")})
+                else:
+                    datos.append(dict(d))
 
-    if payload.tipo == "excel":
-        excel = _generar_excel(datos, payload.reporte)
-        return StreamingResponse(
-            excel,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f"attachment; filename={payload.reporte}_{date.today()}.xlsx"},
+        if payload.tipo == "excel":
+            excel = _generar_excel(datos, payload.reporte)
+            return StreamingResponse(
+                excel,
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f"attachment; filename={payload.reporte}_{date.today()}.xlsx"},
+            )
+        else:
+            pdf = _generar_pdf(datos, payload.reporte.replace("_", " ").title())
+            return StreamingResponse(
+                pdf,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f"attachment; filename={payload.reporte}_{date.today()}.pdf"},
+            )
+    except HTTPException as exc:
+        # Los endpoints de reporte ya traen el mensaje exacto en detail.
+        return JSONResponse(
+            status_code=200,
+            content={"error": f"exportar {payload.reporte}: {exc.detail}"},
         )
-    else:
-        pdf = _generar_pdf(datos, payload.reporte.replace("_", " ").title())
-        return StreamingResponse(
-            pdf,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename={payload.reporte}_{date.today()}.pdf"},
+    except Exception as exc:
+        db.rollback()
+        return JSONResponse(
+            status_code=200,
+            content={"error": f"exportar {payload.reporte}: {_mensaje_error(exc)}"},
         )
