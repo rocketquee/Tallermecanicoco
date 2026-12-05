@@ -54,6 +54,35 @@ interface ValorCustodiaFila {
   actualizado_en: string
 }
 
+// ============================================================
+// Conversiones seguras: el backend puede devolver null/undefined
+// en cualquier campo (importes, ids, fechas, porcentajes) y un
+// .toString()/.toFixed() directo sobre ellos rompe la pantalla con
+// "Cannot read properties of undefined".
+// ============================================================
+
+/** Convierte a número; si viene null/undefined/texto inválido devuelve 0. */
+function aNumero(valor: unknown): number {
+  const n = Number(valor)
+  return Number.isFinite(n) ? n : 0
+}
+
+/** Número con decimales fijos, seguro ante null/undefined. */
+function fmtDecimal(valor: unknown, decimales = 1): string {
+  return aNumero(valor).toFixed(decimales)
+}
+
+/** Moneda MXN, segura ante null/undefined (los importes llegan como string). */
+function fmtMoneda(valor: unknown): string {
+  return formatearMoneda(aNumero(valor))
+}
+
+/** "#0042" para ids de orden; "—" si el dato falta. */
+function fmtOrdenId(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === '') return '—'
+  return `#${aNumero(valor).toString().padStart(4, '0')}`
+}
+
 type FilaReporte =
   | ReporteIngresosMecanico
   | ReporteCargaTrabajo
@@ -63,8 +92,8 @@ type FilaReporte =
   | ValorCustodiaFila
 
 async function reporteValorCustodia(): Promise<ValorCustodiaFila[]> {
-  const { data } = await api.get<{ valor: string }>('/dashboard/valor-custodia')
-  return [{ valor: data.valor, moneda: 'MXN', actualizado_en: new Date().toISOString() }]
+  const { data } = await api.get<{ valor?: string | null }>('/dashboard/valor-custodia')
+  return [{ valor: data?.valor ?? '0', moneda: 'MXN', actualizado_en: new Date().toISOString() }]
 }
 
 const REPORTES: { key: TipoReporte; label: string; icon: LucideIcon; desc: string }[] = [
@@ -184,29 +213,32 @@ export function Reportes() {
       />
 
       {error && (
-        <div className="rounded-panel border border-negative/30 bg-negative/10 p-3 text-[12px] text-negative">
-          {error}
+        <div role="alert" className="flex items-center gap-2.5 rounded-panel border border-negative/30 bg-negative/10 px-4 py-3 text-[12px] text-negative shadow-[0_12px_28px_-18px_rgba(248,113,113,0.5)]">
+          <CircleAlert className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
       {/* Sidebar con lista de reportes */}
       <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
         {/* Panel lateral */}
-        <Panel className="lg:sticky lg:top-24 h-fit">
+        <Panel className="h-fit shadow-[0_18px_40px_-24px_rgba(0,0,0,0.65)] lg:sticky lg:top-24">
           <PanelCabecera titulo="Reportes disponibles" descripcion="Selecciona uno para ver los datos y exportar" />
           <nav className="space-y-1 p-2">
             {REPORTES.map((r) => (
               <button
                 key={r.key}
                 onClick={() => setReporteActivo(r.key)}
-                className={`w-full text-left px-3 py-2.5 rounded-panel transition flex items-center gap-2 ${
+                className={`group flex w-full items-center gap-2.5 rounded-panel border px-3 py-2.5 text-left transition-all duration-150 ${
                   reporteActivo === r.key
-                    ? 'bg-sky-500/10 text-sky-400 border-sky-500/30 border'
-                    : 'text-faint hover:text-foreground hover:bg-white/[0.02]'
+                    ? 'border-sky-500/30 bg-sky-500/10 text-sky-400 shadow-[0_10px_24px_-14px_rgba(56,189,248,0.45)]'
+                    : 'border-transparent text-faint hover:border-line hover:bg-white/[0.03] hover:text-foreground'
                 }`}
               >
-                <r.icon className="h-5 w-5 shrink-0" strokeWidth={2} />
-                <span className="text-[12px] font-medium truncate">{r.label}</span>
+                <span className={`rounded-[6px] p-1.5 transition-colors ${reporteActivo === r.key ? 'bg-sky-400/10 text-sky-300' : 'bg-white/[0.04] text-faint group-hover:text-foreground'}`}>
+                  <r.icon className="h-4 w-4" strokeWidth={2} />
+                </span>
+                <span className="truncate text-[12px] font-medium">{r.label}</span>
               </button>
             ))}
           </nav>
@@ -253,7 +285,7 @@ export function Reportes() {
 
         {/* Contenido principal */}
         <div className="space-y-5">
-          <Panel>
+          <Panel className="shadow-[0_18px_40px_-24px_rgba(0,0,0,0.65)]">
             <PanelCabecera
               titulo={reporteConfig.label}
               descripcion={reporteConfig.desc}
@@ -284,13 +316,14 @@ export function Reportes() {
               }
             />
             {cargando && datos.length === 0 ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-muted" />
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="h-8 w-8 animate-spin text-sky-400" />
               </div>
             ) : datos.length === 0 ? (
-              <div className="text-center py-12 text-faint">
-                <BarChart2 className="h-12 w-12 mx-auto mb-3 text-muted" />
-                <p>No hay datos para los filtros seleccionados</p>
+              <div className="m-5 flex flex-col items-center rounded-panel border border-dashed border-line py-14 text-center">
+                <BarChart2 className="mb-3 h-10 w-10 text-faint" />
+                <p className="text-[13px] font-medium text-muted">No hay datos para los filtros seleccionados</p>
+                <p className="mt-1 text-[11px] text-faint">Ajusta el rango de fechas o limpia los filtros</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -311,7 +344,7 @@ export function Reportes() {
 function TablaIngresosMecanico({ datos }: { datos: ReporteIngresosMecanico[] }) {
   return (
     <table className="w-full text-left text-[13px]">
-      <thead className="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+      <thead className="border-b border-line bg-white/[0.02] text-[10px] uppercase tracking-[0.14em] text-faint">
         <tr>
           <th className="px-4 py-3 font-medium">Mecánico</th>
           <th className="px-4 py-3 text-right font-medium">Horas</th>
@@ -323,13 +356,13 @@ function TablaIngresosMecanico({ datos }: { datos: ReporteIngresosMecanico[] }) 
       </thead>
       <tbody className="divide-y divide-line">
         {datos.map((d) => (
-          <tr key={d.mecanico_id} className="transition hover:bg-white/[0.025]">
-            <td className="px-4 py-3 font-medium">{d.mecanico_nombre}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.horas_trabajadas.toFixed(1)}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_atendidas}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.ingreso_total))}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.ingreso_piezas))}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.ingreso_mano_obra))}</td>
+          <tr key={d.mecanico_id} className="transition-colors duration-150 hover:bg-white/[0.04]">
+            <td className="px-4 py-3 font-medium">{d.mecanico_nombre ?? '—'}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{fmtDecimal(d.horas_trabajadas)}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_atendidas ?? 0}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.ingreso_total)}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.ingreso_piezas)}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.ingreso_mano_obra)}</td>
           </tr>
         ))}
       </tbody>
@@ -340,7 +373,7 @@ function TablaIngresosMecanico({ datos }: { datos: ReporteIngresosMecanico[] }) 
 function TablaCargaTrabajo({ datos }: { datos: ReporteCargaTrabajo[] }) {
   return (
     <table className="w-full text-left text-[13px]">
-      <thead className="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+      <thead className="border-b border-line bg-white/[0.02] text-[10px] uppercase tracking-[0.14em] text-faint">
         <tr>
           <th className="px-4 py-3 font-medium">Mecánico</th>
           <th className="px-4 py-3 text-right font-medium">Asignadas</th>
@@ -351,12 +384,12 @@ function TablaCargaTrabajo({ datos }: { datos: ReporteCargaTrabajo[] }) {
       </thead>
       <tbody className="divide-y divide-line">
         {datos.map((d) => (
-          <tr key={d.mecanico_id} className="transition hover:bg-white/[0.025]">
-            <td className="px-4 py-3 font-medium">{d.mecanico_nombre}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_asignadas}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_en_progreso}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_terminadas_mes}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.horas_totales.toFixed(1)}</td>
+          <tr key={d.mecanico_id} className="transition-colors duration-150 hover:bg-white/[0.04]">
+            <td className="px-4 py-3 font-medium">{d.mecanico_nombre ?? '—'}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_asignadas ?? 0}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_en_progreso ?? 0}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_terminadas_mes ?? 0}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{fmtDecimal(d.horas_totales)}</td>
           </tr>
         ))}
       </tbody>
@@ -367,7 +400,7 @@ function TablaCargaTrabajo({ datos }: { datos: ReporteCargaTrabajo[] }) {
 function TablaOrdenesRetrasadas({ datos }: { datos: ReporteOrdenesRetrasadas[] }) {
   return (
     <table className="w-full text-left text-[13px]">
-      <thead className="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+      <thead className="border-b border-line bg-white/[0.02] text-[10px] uppercase tracking-[0.14em] text-faint">
         <tr>
           <th className="px-4 py-3 font-medium">Orden</th>
           <th className="px-4 py-3 font-medium">Cliente</th>
@@ -379,14 +412,16 @@ function TablaOrdenesRetrasadas({ datos }: { datos: ReporteOrdenesRetrasadas[] }
       </thead>
       <tbody className="divide-y divide-line">
         {datos.map((d) => (
-          <tr key={d.orden_id} className="transition hover:bg-white/[0.025]">
-            <td className="px-4 py-3 font-mono font-medium tabular-nums">#{d.orden_id.toString().padStart(4, '0')}</td>
-            <td className="px-4 py-3">{d.cliente}</td>
-            <td className="px-4 py-3">{d.vehiculo}</td>
+          <tr key={d.orden_id} className="transition-colors duration-150 hover:bg-white/[0.04]">
+            <td className="px-4 py-3 font-mono font-medium tabular-nums">{fmtOrdenId(d.orden_id)}</td>
+            <td className="px-4 py-3">{d.cliente ?? '—'}</td>
+            <td className="px-4 py-3">{d.vehiculo ?? '—'}</td>
             <td className="px-4 py-3 text-center">
-              <EtiquetaOrden estado={d.etapa_actual as EstadoOrden} />
+              {d.etapa_actual
+                ? <EtiquetaOrden estado={d.etapa_actual as EstadoOrden} />
+                : <span className="text-faint">—</span>}
             </td>
-            <td className="px-4 py-3 text-right font-mono tabular-nums text-amber-500">{d.dias_en_etapa}</td>
+            <td className="px-4 py-3 text-right font-mono tabular-nums text-amber-500">{d.dias_en_etapa ?? '—'}</td>
             <td className="px-4 py-3">{d.mecanico_nombre ?? 'Sin asignar'}</td>
           </tr>
         ))}
@@ -398,7 +433,7 @@ function TablaOrdenesRetrasadas({ datos }: { datos: ReporteOrdenesRetrasadas[] }
 function TablaPiezasPorPedir({ datos }: { datos: ReportePiezasPorPedir[] }) {
   return (
     <table className="w-full text-left text-[13px]">
-      <thead className="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+      <thead className="border-b border-line bg-white/[0.02] text-[10px] uppercase tracking-[0.14em] text-faint">
         <tr>
           <th className="px-4 py-3 font-medium">Refacción</th>
           <th className="px-4 py-3 text-center font-medium">Stock</th>
@@ -409,12 +444,12 @@ function TablaPiezasPorPedir({ datos }: { datos: ReportePiezasPorPedir[] }) {
       </thead>
       <tbody className="divide-y divide-line">
         {datos.map((d) => (
-          <tr key={d.refaccion_id} className="transition hover:bg-white/[0.025]">
-            <td className="px-4 py-3 font-medium">{d.refaccion_nombre}</td>
-            <td className="px-4 py-3 text-center tabular-nums text-amber-500">{d.stock_actual}</td>
+          <tr key={d.refaccion_id} className="transition-colors duration-150 hover:bg-white/[0.04]">
+            <td className="px-4 py-3 font-medium">{d.refaccion_nombre ?? '—'}</td>
+            <td className="px-4 py-3 text-center tabular-nums text-amber-500">{d.stock_actual ?? '—'}</td>
             <td className="px-4 py-3">{d.proveedor_principal ?? '—'}</td>
             <td className="px-4 py-3 text-center tabular-nums">{d.tiempo_entrega_dias ?? '—'}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_esperando}</td>
+            <td className="px-4 py-3 text-right tabular-nums">{d.ordenes_esperando ?? 0}</td>
           </tr>
         ))}
       </tbody>
@@ -425,7 +460,7 @@ function TablaPiezasPorPedir({ datos }: { datos: ReportePiezasPorPedir[] }) {
 function TablaMargenOrden({ datos }: { datos: ReporteMargenOrden[] }) {
   return (
     <table className="w-full text-left text-[13px]">
-      <thead className="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+      <thead className="border-b border-line bg-white/[0.02] text-[10px] uppercase tracking-[0.14em] text-faint">
         <tr>
           <th className="px-4 py-3 font-medium">Orden</th>
           <th className="px-4 py-3 font-medium">Cliente</th>
@@ -437,21 +472,24 @@ function TablaMargenOrden({ datos }: { datos: ReporteMargenOrden[] }) {
         </tr>
       </thead>
       <tbody className="divide-y divide-line">
-        {datos.map((d) => (
-          <tr key={d.orden_id} className="transition hover:bg-white/[0.025]">
-            <td className="px-4 py-3 font-mono font-medium tabular-nums">#{d.orden_id.toString().padStart(4, '0')}</td>
-            <td className="px-4 py-3">{d.cliente}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.ingreso_total))}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.costo_refacciones))}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.costo_mano_obra))}</td>
-            <td className="px-4 py-3 text-right tabular-nums">{formatearMoneda(Number(d.margen_bruto))}</td>
-            <td className="px-4 py-3 text-right tabular-nums">
-              <span className={d.margen_porcentaje >= 20 ? 'text-emerald-500' : d.margen_porcentaje >= 10 ? 'text-amber-500' : 'text-rose-500'}>
-                {d.margen_porcentaje.toFixed(1)}%
-              </span>
-            </td>
-          </tr>
-        ))}
+        {datos.map((d) => {
+          const margen = aNumero(d.margen_porcentaje)
+          return (
+            <tr key={d.orden_id ?? Math.random()} className="transition-colors duration-150 hover:bg-white/[0.04]">
+              <td className="px-4 py-3 font-mono font-medium tabular-nums">{fmtOrdenId(d.orden_id)}</td>
+              <td className="px-4 py-3">{d.cliente ?? '—'}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.ingreso_total)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.costo_refacciones)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.costo_mano_obra)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">{fmtMoneda(d.margen_bruto)}</td>
+              <td className="px-4 py-3 text-right tabular-nums">
+                <span className={margen >= 20 ? 'text-emerald-500' : margen >= 10 ? 'text-amber-500' : 'text-rose-500'}>
+                  {fmtDecimal(margen)}%
+                </span>
+              </td>
+            </tr>
+          )
+        })}
       </tbody>
     </table>
   )
@@ -460,11 +498,12 @@ function TablaMargenOrden({ datos }: { datos: ReporteMargenOrden[] }) {
 function TablaValorCustodia({ datos }: { datos: ValorCustodiaFila[] }) {
   if (!datos.length) return null
   const d = datos[0]
+  const fechaCorta = d.actualizado_en ? formatearFechaCorta(d.actualizado_en.slice(0, 10)) : '—'
   return (
     <div className="text-center py-8">
       <p className="text-[10px] font-medium tracking-wide uppercase text-faint mb-2">Valor total en custodia</p>
-      <p className="text-[48px] font-bold tracking-tight text-foreground tabular-nums">{formatearMoneda(Number(d.valor))}</p>
-      <p className="mt-2 text-muted">{d.moneda} · Actualizado: {formatearFechaCorta(d.actualizado_en?.slice(0, 10) || '')}</p>
+      <p className="text-[48px] font-bold tracking-tight text-foreground tabular-nums">{fmtMoneda(d.valor)}</p>
+      <p className="mt-2 text-muted">{d.moneda ?? 'MXN'} · Actualizado: {fechaCorta}</p>
     </div>
   )
 }

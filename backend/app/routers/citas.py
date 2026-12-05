@@ -62,12 +62,21 @@ def _cita_o_404(db: Session, cita_id: int) -> Cita:
     return cita
 
 
+def _mensaje_exc(exc: Exception) -> str:
+    """Primera línea del error real (p. ej. el mensaje exacto de PostgreSQL)."""
+    texto = str(exc).strip()
+    return texto.splitlines()[0] if texto else type(exc).__name__
+
+
 def _guardar(db: Session) -> None:
     try:
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo guardar en la base de datos") from exc
+        raise HTTPException(
+            status_code=500,
+            detail=f"No se pudo guardar en la base de datos: {_mensaje_exc(exc)}",
+        ) from exc
 
 
 def _contar_citas_en_franja(db: Session, fecha_hora: datetime, duracion_min: int, excluir_id: int | None = None) -> int:
@@ -318,7 +327,10 @@ def crear_cita(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo crear la cita") from exc
+        raise HTTPException(
+            status_code=500,
+            detail=f"No se pudo crear la cita: {_mensaje_exc(exc)}",
+        ) from exc
 
     db.refresh(cita)
     response.headers["Location"] = f"{settings.API_V1_PREFIX}/citas/{cita.id}"
@@ -459,6 +471,13 @@ def convertir_en_orden(
     if cita.orden_id is not None:
         raise HTTPException(status_code=400, detail="Esta cita ya tiene una orden asociada")
 
+    # La orden requiere cliente_id y vehiculo_id NOT NULL: validar antes de insertar
+    if not cita.cliente_id or not cita.vehiculo_id:
+        raise HTTPException(
+            status_code=400,
+            detail="La cita no tiene cliente o vehículo asignado; asígnalos antes de convertirla en orden",
+        )
+
     # Validar cliente y vehículo activos
     cliente = _cliente_activo(db, cita.cliente_id)
     vehiculo = _vehiculo_activo(db, cita.vehiculo_id)
@@ -504,21 +523,28 @@ def convertir_en_orden(
         else:
             cita.notas = f"[Convertida en orden {orden.id} por {usuario.nombre}]"
 
-        # 5. Bitácora de la cita
+        # 5. Bitácora de la cita. OJO: accion_bitacora solo admite
+        # Creacion/Actualizacion/Cancelacion/Autorizacion/Consulta_Confidencial;
+        # "Conversion" rompía el insert con invalid input value for enum.
         db.add(
             Bitacora(
                 usuario_id=usuario.id,
                 tabla_afectada=_TABLA,
                 registro_id=cita.id,
-                accion="Conversion",
+                accion="Actualizacion",
                 detalle=f"Cita {cita.id} convertida en orden {orden.id}",
             )
         )
 
         db.commit()
-    except SQLAlchemyError as exc:
+    except HTTPException:
+        raise
+    except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo convertir la cita en orden") from exc
+        raise HTTPException(
+            status_code=500,
+            detail=f"No se pudo convertir la cita en orden: {_mensaje_exc(exc)}",
+        ) from exc
 
     db.refresh(cita)
     return _construir_salida(db, cita)

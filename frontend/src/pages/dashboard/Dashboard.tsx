@@ -13,7 +13,6 @@ import {
   RefreshCw,
   ShieldCheck,
   Users,
-  Wallet,
   Wrench,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -91,13 +90,12 @@ function diasEnTaller(orden: Orden): number {
  *
  * Antes esta pantalla mostraba cifras inventadas (facturación, pólizas y
  * "perspectivas de IA"). Ahora resume lo que existe en la base: órdenes por
- * etapa, clientes, valor en custodia e inventario bajo.
+ * etapa, clientes e inventario bajo.
  */
 export function Dashboard() {
   const contexto = useOutletContext<ContextoLayout | null>()
   const { usuario } = useAuth()
   const rol = usuario?.rol ?? 'Recepcion'
-  const esAdministrador = rol === 'Administrador'
   const puedeGestionar = rol === 'Administrador' || rol === 'Recepcion'
 
   const [ordenes, setOrdenes] = useState<Orden[]>([])
@@ -219,16 +217,6 @@ export function Dashboard() {
       })
     }
 
-    if (esAdministrador) {
-      base.push({
-        id: 'custodia',
-        etiqueta: 'Valor en custodia',
-        valor: 'Ver Dashboard Premium',
-        detalle: 'Cálculo fn_valor_en_custodia() en /dashboard/premium',
-        icono: Wallet,
-      })
-    }
-
     return base
   }, [
     resumen,
@@ -236,7 +224,6 @@ export function Dashboard() {
     clientes.length,
     vehiculos.length,
     puedeGestionar,
-    esAdministrador,
   ])
 
   const alertas = useMemo<Alerta[]>(() => {

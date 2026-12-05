@@ -28,11 +28,11 @@ import { format, startOfWeek, endOfWeek, addDays, isBefore, parseISO } from 'dat
 import { es } from 'date-fns/locale'
 
 const ESTADOS_CITA = [
-  { valor: 'Agendada', etiqueta: 'Agendada', color: 'bg-sky-100 text-sky-800 border-sky-200' },
-  { valor: 'Confirmada', etiqueta: 'Confirmada', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-  { valor: 'Cumplida', etiqueta: 'Cumplida', color: 'bg-violet-100 text-violet-800 border-violet-200' },
-  { valor: 'No_asistio', etiqueta: 'No asistió', color: 'bg-amber-100 text-amber-800 border-amber-200' },
-  { valor: 'Cancelada', etiqueta: 'Cancelada', color: 'bg-rose-100 text-rose-800 border-rose-200' },
+  { valor: 'Agendada', etiqueta: 'Agendada', color: 'border-sky-400/25 bg-sky-400/10 text-sky-300' },
+  { valor: 'Confirmada', etiqueta: 'Confirmada', color: 'border-positive/25 bg-positive/10 text-positive' },
+  { valor: 'Cumplida', etiqueta: 'Cumplida', color: 'border-violet-400/25 bg-violet-400/10 text-violet-300' },
+  { valor: 'No_asistio', etiqueta: 'No asistió', color: 'border-amber-400/25 bg-amber-400/10 text-amber-300' },
+  { valor: 'Cancelada', etiqueta: 'Cancelada', color: 'border-negative/25 bg-negative/10 text-negative' },
 ] as const
 
 function getEstadoInfo(estado: string) {
@@ -146,6 +146,7 @@ export function Citas() {
       mapa[clave] = []
     }
     for (const cita of citas) {
+      if (!cita.fecha_hora) continue
       const dia = format(parseISO(cita.fecha_hora), 'yyyy-MM-dd')
       if (mapa[dia]) mapa[dia].push(cita)
     }
@@ -195,10 +196,15 @@ export function Citas() {
     }
   }
 
-  const handleConvertir = async (citaId: number) => {
+  const handleConvertir = async (cita: CitaOut) => {
+    // Validar antes de llamar al backend: la orden requiere cliente y vehículo
+    if (!cita.cliente_id || !cita.vehiculo_id) {
+      setError('Esta cita no tiene cliente o vehículo asignado; edítala antes de convertirla en orden.')
+      return
+    }
     if (!confirm('¿Convertir esta cita en orden de servicio (estado Recibido)?')) return
     try {
-      await convertirEnOrden(citaId)
+      await convertirEnOrden(cita.id)
       await cargarCitas()
     } catch (fallo) {
       setError(mensajeDeError(fallo, 'No se pudo convertir la cita'))
@@ -261,14 +267,14 @@ export function Citas() {
       />
 
       {error && (
-        <div role="alert" className="rounded-panel border border-negative/30 bg-negative/10 px-4 py-3 text-[12px] text-negative">
+        <div role="alert" className="rounded-panel border border-negative/30 bg-negative/10 px-4 py-3 text-[12px] text-negative shadow-[0_12px_28px_-18px_rgba(248,113,113,0.5)]">
           {error}
         </div>
       )}
 
       {/* Formulario rápido */}
       {mostrarFormulario && (
-        <Panel className="animate-[panel-entrada_180ms_ease-out]">
+        <Panel className="animate-[panel-entrada_180ms_ease-out] shadow-[0_18px_40px_-24px_rgba(0,0,0,0.65)]">
           <PanelCabecera titulo="Nueva cita rápida" descripcion="Selecciona cliente y vehículo; si el cliente es VIP se sugiere recogida y auto de cortesía." />
           <form onSubmit={handleCrearCita} className="p-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -396,36 +402,39 @@ export function Citas() {
           const citasDia = citasPorDia[clave] ?? []
           const esHoy = clave === hoy
           return (
-            <div key={clave} className={`relative rounded-panel border ${esHoy ? 'border-sky-400/50 bg-sky-400/5' : 'border-line bg-panel'} overflow-hidden`}>
-              <div className={`px-3 py-2 text-center text-[11px] font-medium ${esHoy ? 'bg-sky-400/10 text-sky-700' : 'bg-white/5 text-foreground'}`}>
+            <div key={clave} className={`relative overflow-hidden rounded-panel border transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_16px_32px_-20px_rgba(0,0,0,0.7)] ${esHoy ? 'border-sky-400/50 bg-sky-400/5 shadow-[0_0_24px_-8px_rgba(56,189,248,0.35)]' : 'border-line bg-panel'}`}>
+              <div className={`px-3 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] ${esHoy ? 'bg-sky-400/10 text-sky-300' : 'bg-white/[0.03] text-muted'}`}>
                 {format(dia, 'EEEE d MMM', { locale: es })}
-                {esHoy && <span className="ml-1.5 px-1.5 py-0.5 text-[9px] bg-sky-500 text-white rounded">Hoy</span>}
+                {esHoy && <span className="ml-1.5 rounded bg-sky-400 px-1.5 py-0.5 text-[9px] font-bold text-surface">Hoy</span>}
               </div>
-              <div className="p-2 space-y-2 max-h-[500px] overflow-y-auto">
+              <div className="max-h-[500px] space-y-2 overflow-y-auto p-2">
                 {citasDia.length === 0 ? (
-                  <p className="text-center text-faint text-[11px] py-4">Sin citas</p>
+                  <div className="rounded-[6px] border border-dashed border-line py-4">
+                    <p className="text-center text-[11px] text-faint">Sin citas</p>
+                  </div>
                 ) : (
                   citasDia.map(cita => {
                     const info = getEstadoInfo(cita.estado)
-                    const hora = format(parseISO(cita.fecha_hora), 'HH:mm')
-                    const fin = format(parseISO(cita.fecha_hora).getTime() + cita.duracion_min * 60000, 'HH:mm')
+                    const fechaCita = cita.fecha_hora ? parseISO(cita.fecha_hora) : null
+                    const hora = fechaCita ? format(fechaCita, 'HH:mm') : '—'
+                    const fin = fechaCita ? format(fechaCita.getTime() + (cita.duracion_min ?? 60) * 60000, 'HH:mm') : '—'
                     return (
-                      <div key={cita.id} className={`relative rounded-panel border p-2.5 text-[11px] transition hover:bg-white/5 ${info.color}`}>
+                      <div key={cita.id} className="relative rounded-panel border border-line bg-white/[0.02] p-2.5 text-[11px] transition-all duration-150 hover:border-line-strong hover:bg-white/[0.05] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.7)]">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <p className="font-medium truncate">{cita.vehiculo_marca} {cita.vehiculo_modelo}</p>
-                            <p className="text-faint truncate">{cita.cliente_nombre} · {cita.vehiculo_placas}</p>
-                            <p className="text-[10px] text-faint font-mono">{hora} – {fin} · {cita.duracion_min} min</p>
-                            {cita.motivo && <p className="text-[10px] mt-1 line-clamp-1">{cita.motivo}</p>}
+                            <p className="truncate font-semibold text-foreground">{cita.vehiculo_marca} {cita.vehiculo_modelo}</p>
+                            <p className="truncate text-faint">{cita.cliente_nombre} · {cita.vehiculo_placas}</p>
+                            <p className="mt-0.5 font-mono text-[10px] tabular-nums tracking-wide text-faint">{hora} – {fin} · {cita.duracion_min} min</p>
+                            {cita.motivo && <p className="mt-1 line-clamp-1 text-[10px] text-muted">{cita.motivo}</p>}
                           </div>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium ${info.color}`}>
+                          <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${info.color}`}>
                             {info.etiqueta}
                           </span>
                         </div>
 
                         {cita.estado === 'Agendada' || cita.estado === 'Confirmada' ? (
                           <div className="mt-2 flex gap-1.5">
-                            <Boton onClick={() => handleConvertir(cita.id)} className="flex-1 text-[11px] py-1.5">
+                            <Boton onClick={() => handleConvertir(cita)} className="flex-1 text-[11px] py-1.5">
                               <Truck className="h-3 w-3" /> Llegó el auto
                             </Boton>
                             <Boton variante="secundario" onClick={() => handleCancelar(cita.id)} className="text-[11px] py-1.5">

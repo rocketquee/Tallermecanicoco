@@ -136,31 +136,31 @@ export async function reporteIngresosMecanico(mes?: string): Promise<ReporteIngr
   const { data } = await api.get<ReporteIngresosMecanico[]>('/reportes/ingresos-mecanico', {
     params: mes ? { mes } : {},
   })
-  return data
+  return data ?? []
 }
 
 export async function reporteCargaTrabajo(filtros?: object): Promise<ReporteCargaTrabajo[]> {
   const { data } = await api.get<ReporteCargaTrabajo[]>('/reportes/carga-trabajo', {
     params: filtros,
   })
-  return data
+  return data ?? []
 }
 
 export async function reporteOrdenesRetrasadas(): Promise<ReporteOrdenesRetrasadas[]> {
   const { data } = await api.get<ReporteOrdenesRetrasadas[]>('/reportes/ordenes-retrasadas')
-  return data
+  return data ?? []
 }
 
 export async function reportePiezasPorPedir(): Promise<ReportePiezasPorPedir[]> {
   const { data } = await api.get<ReportePiezasPorPedir[]>('/reportes/piezas-por-pedir')
-  return data
+  return data ?? []
 }
 
 export async function reporteMargenOrden(filtros?: object): Promise<ReporteMargenOrden[]> {
   const { data } = await api.get<ReporteMargenOrden[]>('/reportes/margen-orden', {
     params: filtros,
   })
-  return data
+  return data ?? []
 }
 
 export async function exportarReporte(
@@ -169,6 +169,20 @@ export async function exportarReporte(
   const { data } = await api.post<Blob>('/reportes/exportar', payload, {
     responseType: 'blob',
   })
+  // El backend devuelve JSON {"error": "<mensaje exacto>"} (status 200) cuando
+  // falla la generación del archivo. Detectarlo aquí evita descargar un
+  // .xlsx/.pdf corrupto y permite mostrar la causa real al usuario.
+  if (data instanceof Blob && data.type.includes('application/json')) {
+    const texto = await data.text()
+    let mensaje = 'Error al exportar el reporte'
+    try {
+      const cuerpo = JSON.parse(texto) as { error?: string; detail?: string }
+      mensaje = cuerpo.error ?? cuerpo.detail ?? mensaje
+    } catch {
+      if (texto.trim()) mensaje = texto.trim()
+    }
+    throw new Error(mensaje)
+  }
   return data
 }
 
