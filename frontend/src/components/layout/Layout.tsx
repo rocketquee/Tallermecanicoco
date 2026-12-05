@@ -79,8 +79,23 @@ export function Layout() {
             : 'lg:pl-[var(--shell-offset)]'
         }`}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4 lg:hidden">
-          <Logo tamano={26} />
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-950 px-4 lg:hidden">
+          {/* Marca estilo APEX GP: logo en cian eléctrico + texto blanco legible */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Logo
+              tamano={26}
+              mostrarTexto={false}
+              className="[&_svg]:text-sky-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
+            />
+            <div className="flex min-w-0 flex-col leading-none">
+              <span className="truncate text-[12px] font-black tracking-[0.12em] text-white">
+                APEX ELITE MOTORSPORT
+              </span>
+              <span className="mt-1 text-[10px] font-medium tracking-wide text-slate-400">
+                Taller de Alto Rendimiento
+              </span>
+            </div>
+          </div>
 
           <button
             type="button"

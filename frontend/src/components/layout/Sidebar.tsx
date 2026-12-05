@@ -1,9 +1,9 @@
 import { NavLink } from 'react-router-dom'
-import { Activity, LogOut, PanelLeft, X } from 'lucide-react'
+import { LogOut, PanelLeft, X } from 'lucide-react'
 import { navegacionParaRol } from '../../lib/navegacion-dashboard'
-import { NOMBRE_TALLER } from '../../lib/taller'
 import { etiquetaRol } from '../../lib/roles'
 import { useAuth } from '../../context/useAuth'
+import { Logo } from '../ui/Logo'
 
 interface Props {
   colapsado: boolean
@@ -33,7 +33,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-line bg-surface transition-[width,transform] duration-200 ease-out lg:translate-x-0 lg:border-r-0 ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-slate-800 bg-slate-950 transition-[width,transform] duration-200 ease-out lg:translate-x-0 ${
         movilAbierto ? 'translate-x-0' : '-translate-x-full'
       } ${
         colapsado
@@ -41,22 +41,28 @@ export function Sidebar({
           : 'lg:w-[var(--sidebar-width)]'
       }`}
     >
-      {/* Marca y control para colapsar. */}
+      {/* Marca APEX GP y control para colapsar: logo en cian eléctrico sobre
+          fondo oscuro profundo con borde inferior sutil. */}
       <div
-        className={`flex h-12 shrink-0 items-center gap-1 border-b border-line px-2 ${
-          colapsado ? 'lg:justify-center' : ''
+        className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-800 px-3 ${
+          colapsado ? 'lg:justify-center lg:px-0' : ''
         }`}
       >
+        <Logo
+          tamano={26}
+          mostrarTexto={false}
+          className="shrink-0 [&_svg]:text-sky-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
+        />
         <div
-          className={`flex min-w-0 flex-1 items-center gap-1.5 ${
+          className={`flex min-w-0 flex-1 flex-col leading-none ${
             colapsado ? 'lg:hidden' : ''
           }`}
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-panel border border-line bg-white/[0.03]">
-            <Activity className="h-3 w-3 text-foreground" />
+          <span className="truncate text-[12px] font-black tracking-[0.12em] text-white">
+            APEX ELITE MOTORSPORT
           </span>
-          <span className="min-w-0 text-[10.5px] leading-[1.15] font-semibold tracking-tight text-foreground">
-            Apex Elite Motorsport
+          <span className="mt-1 text-xs font-medium tracking-wide text-slate-400">
+            Taller de Alto Rendimiento
           </span>
         </div>
 
@@ -65,41 +71,23 @@ export function Sidebar({
           onClick={onAlternar}
           aria-label={colapsado ? 'Expandir menú' : 'Colapsar menú'}
           title={colapsado ? 'Expandir menú' : 'Colapsar menú'}
-          className="hidden h-6 w-6 shrink-0 items-center justify-center rounded-panel text-faint transition hover:bg-white/[0.04] hover:text-foreground lg:flex"
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-panel text-slate-400 transition hover:bg-slate-800 hover:text-white lg:flex"
         >
-          <PanelLeft className="h-3.5 w-3.5" />
+          <PanelLeft className="h-4 w-4" />
         </button>
 
         <button
           type="button"
           onClick={onCerrarMovil}
           aria-label="Cerrar menú"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-panel text-faint transition hover:bg-white/[0.04] hover:text-foreground lg:hidden"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-panel text-slate-400 transition hover:bg-slate-800 hover:text-white lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Identidad del taller (solo lectura: no hay multi-sucursal). */}
-      <div
-        className={`mx-2 mt-3 flex min-h-12 items-center gap-1.5 rounded-panel border border-line px-1.5 py-1.5 ${
-          colapsado ? 'lg:justify-center lg:px-0' : ''
-        }`}
-      >
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 text-[8px] font-bold text-slate-950">
-          AE
-        </span>
-        <span
-          className={`min-w-0 flex-1 text-[8.5px] leading-[1.15] font-medium text-foreground ${
-            colapsado ? 'lg:hidden' : ''
-          }`}
-        >
-          {NOMBRE_TALLER}
-        </span>
-      </div>
-
       <p
-        className={`px-3 pt-4 pb-1 text-[9px] font-medium tracking-[0.16em] text-faint uppercase ${
+        className={`px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase ${
           colapsado ? 'lg:hidden' : ''
         }`}
       >
@@ -119,22 +107,22 @@ export function Sidebar({
               onClick={onCerrarMovil}
               title={etiqueta}
               className={({ isActive }) =>
-                `group flex min-h-11 items-center gap-1.5 rounded-panel px-2 py-1.5 text-[10px] font-medium tracking-tight no-underline transition xl:min-h-8 ${
+                `group flex min-h-11 items-center gap-2.5 rounded-l-none rounded-r-panel border-l-2 px-3 py-2 text-sm font-medium no-underline transition-colors duration-150 xl:min-h-9 ${
                   colapsado ? 'lg:justify-center lg:px-0' : ''
                 } ${
                   isActive
-                    ? 'bg-white/[0.07] text-foreground'
-                    : 'text-muted hover:text-foreground'
+                    ? 'border-sky-500 bg-slate-800 text-white'
+                    : 'border-transparent text-slate-300 hover:border-sky-500 hover:bg-slate-800/50 hover:text-white'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
                   <Icono
-                    className={`h-3.5 w-3.5 shrink-0 ${
+                    className={`h-4 w-4 shrink-0 transition-colors ${
                       isActive
-                        ? 'text-foreground'
-                        : 'text-faint group-hover:text-muted'
+                        ? 'text-sky-400'
+                        : 'text-slate-500 group-hover:text-sky-400'
                     }`}
                   />
                   <span
@@ -151,20 +139,20 @@ export function Sidebar({
         </div>
       </nav>
 
-      <div className="mt-auto shrink-0 border-t border-line p-2">
+      <div className="mt-auto shrink-0 border-t border-slate-800 p-2">
         <div
-          className={`flex items-center gap-2 rounded-panel px-1 py-1.5 ${
+          className={`flex items-center gap-2.5 rounded-panel px-1.5 py-2 ${
             colapsado ? 'lg:justify-center' : ''
           }`}
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line bg-white/[0.04] text-[9px] font-semibold text-foreground">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-[10px] font-bold text-sky-300">
             {iniciales || 'AP'}
           </span>
           <div className={`min-w-0 flex-1 ${colapsado ? 'lg:hidden' : ''}`}>
-            <p className="truncate text-[9.5px] font-medium text-foreground">
+            <p className="truncate text-sm font-semibold text-white">
               {nombre}
             </p>
-            <p className="truncate text-[9px] text-faint">
+            <p className="truncate text-xs text-slate-400">
               {etiquetaRol(usuario?.rol)}
             </p>
           </div>
@@ -173,11 +161,11 @@ export function Sidebar({
             onClick={onSalir}
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-panel text-faint transition hover:bg-white/[0.04] hover:text-foreground ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-panel text-slate-400 transition hover:bg-slate-800 hover:text-white ${
               colapsado ? 'lg:hidden' : ''
             }`}
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-4 w-4" />
           </button>
         </div>
       </div>
