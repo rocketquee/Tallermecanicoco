@@ -36,24 +36,25 @@ import type {
   TipoExportacion,
 } from '../../types/dashboard'
 
+/** Paleta sobria (APEX GP Premium): dorado + grises elegantes. */
 const COLORS = [
-  '#0ea5e9', // sky-500
-  '#f59e0b', // amber-500
-  '#ef4444', // red-500
-  '#22c55e', // green-500
-  '#a855f7', // purple-500
-  '#ec4899', // pink-500
-  '#14b8a6', // teal-500
-  '#f97316', // orange-500
+  '#f59e0b', // amber-500 (acento principal)
+  '#94a3b8', // slate-400
+  '#64748b', // slate-500
+  '#d6d3d1', // stone-300
+  '#a8a29e', // stone-400
+  '#b45309', // amber-700
+  '#cbd5e1', // slate-300
+  '#78716c', // stone-500
 ]
 
 const ETAPA_COLORS: Record<string, string> = {
-  Recibido: '#0ea5e9',
-  Diagnostico: '#f59e0b',
-  Reparacion: '#ef4444',
-  Listo: '#22c55e',
-  Entregado: '#64748b',
-  Cancelado: '#f43f5e',
+  Recibido: '#94a3b8',
+  Diagnostico: '#64748b',
+  Reparacion: '#f59e0b',
+  Listo: '#10b981',
+  Entregado: '#525252',
+  Cancelado: '#b91c1c',
 }
 
 function CardIcon({ icon: Icon, color, children }: { icon: LucideIcon; color: string; children: React.ReactNode }) {
@@ -207,7 +208,7 @@ export function DashboardPremium() {
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           icon={Car}
-          color="#0ea5e9"
+          color="#94a3b8"
           label="Autos en taller"
           value={d.ocupacion.autos_dentro}
           subValue={`${d.ocupacion.porcentaje}% de capacidad (${d.ocupacion.capacidad_maxima} max)`}
@@ -215,7 +216,7 @@ export function DashboardPremium() {
         />
         <MetricCard
           icon={DollarSign}
-          color="#22c55e"
+          color="#10b981"
           label="Facturado esta semana"
           value={formatearMoneda(Number(d.facturado_semana.facturado))}
           subValue={`Pendiente cobro: ${formatearMoneda(Number(d.facturado_semana.pendiente_cobro))}`}
@@ -229,7 +230,7 @@ export function DashboardPremium() {
         />
         <MetricCard
           icon={Package}
-          color="#a855f7"
+          color="#cbd5e1"
           label="Valor en custodia"
           value={formatearMoneda(Number(d.valor_en_custodia.valor))}
           subValue={`${d.valor_en_custodia.cantidad_autos} vehículos`}
@@ -255,8 +256,8 @@ export function DashboardPremium() {
               <Tooltip formatter={(v) => [`${v} autos`, '']} />
               <Legend />
               <Bar dataKey="valor" name="Bahías" radius={[4, 4, 0, 0]}>
-                <Cell fill="#0ea5e9" />
-                <Cell fill="#22c55e" />
+                <Cell fill="#f59e0b" />
+                <Cell fill="#475569" />
               </Bar>
             </ComposedChart>
           </ResponsiveContainer>
@@ -317,7 +318,7 @@ export function DashboardPremium() {
                   ]}
                 />
                 <Legend />
-                <Bar dataKey="cantidad" fill="#0ea5e9" radius={[0, 4, 4, 0]} name="Cantidad">
+                <Bar dataKey="cantidad" fill="#94a3b8" radius={[0, 4, 4, 0]} name="Cantidad">
                   {d.piezas_que_llegan.map((p, i) => {
                     return <Cell key={p.compra_id} fill={COLORS[i % COLORS.length]} />;
                   })}
@@ -353,7 +354,7 @@ export function DashboardPremium() {
                   ]}
                 />
                 <Legend />
-                <Bar dataKey="total_estimado" fill="#ef4444" radius={[0, 4, 4, 0]} name="Monto">
+                <Bar dataKey="total_estimado" fill="#f59e0b" radius={[0, 4, 4, 0]} name="Monto">
                   {d.ordenes_esperando_autorizacion.map((_, i) => {
                     return <Cell key={i} fill={COLORS[i % COLORS.length]} />;
                   })}
@@ -373,7 +374,7 @@ export function DashboardPremium() {
               <XAxis type="number" tick={{ fontSize: 11 }} />
               <YAxis dataKey="etapa" type="category" tick={{ fontSize: 11 }} />
               <Tooltip formatter={(v) => [`${Number(v).toFixed(1)} hrs`, 'Promedio']} />
-              <Bar dataKey="promedio_horas" fill="#a855f7" radius={[0, 4, 4, 0]} name="Horas">
+              <Bar dataKey="promedio_horas" fill="#94a3b8" radius={[0, 4, 4, 0]} name="Horas">
                 {d.tiempo_promedio_etapa.map((_, i) => {
                   return <Cell key={i} fill={COLORS[i % COLORS.length]} />;
                 })}
@@ -390,9 +391,9 @@ export function DashboardPremium() {
             <PieChart>
               <Pie
                 data={[
-                  { name: 'Muy satisfecho (5)', value: Math.max(0, d.satisfaccion.total_encuestas - d.satisfaccion.insatisfechos - 1), color: '#22c55e' },
-                  { name: 'Satisfecho (3-4)', value: Math.max(0, d.satisfaccion.total_encuestas - d.satisfaccion.insatisfechos - 1), color: '#0ea5e9' },
-                  { name: 'Insatisfecho (1-2)', value: d.satisfaccion.insatisfechos, color: '#ef4444' },
+                  { name: 'Muy satisfecho (5)', value: Math.max(0, d.satisfaccion.total_encuestas - d.satisfaccion.insatisfechos - 1), color: '#10b981' },
+                  { name: 'Satisfecho (3-4)', value: Math.max(0, d.satisfaccion.total_encuestas - d.satisfaccion.insatisfechos - 1), color: '#94a3b8' },
+                  { name: 'Insatisfecho (1-2)', value: d.satisfaccion.insatisfechos, color: '#b91c1c' },
                 ].filter(d => d.value > 0)}
                 cx="50%"
                 cy="50%"
@@ -403,9 +404,9 @@ export function DashboardPremium() {
                 nameKey="name"
                 label={({ name, value, percent }) => `${name}: ${value} (${((percent ?? 0) * 100).toFixed(0)}%)`}
               >
-                <Cell fill="#22c55e" />
-                <Cell fill="#0ea5e9" />
-                <Cell fill="#ef4444" />
+                <Cell fill="#10b981" />
+                <Cell fill="#94a3b8" />
+                <Cell fill="#b91c1c" />
               </Pie>
               <Tooltip formatter={(v) => [`${v} encuestas`, '']} />
               <Legend />
@@ -425,7 +426,7 @@ export function DashboardPremium() {
               <p className="mt-2 text-muted">{d.valor_en_custodia.cantidad_autos} vehículos en taller</p>
               <div className="mt-4 h-4 w-full max-w-xs mx-auto rounded-full bg-white/10 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-sky-500 transition-[width] duration-500"
+                  className="h-full rounded-full bg-amber-500 transition-[width] duration-500"
                   style={{ width: `${Math.min(100, d.ocupacion.porcentaje * 1.5)}%` }}
                 />
               </div>

@@ -67,25 +67,25 @@ const ETAPAS_VISIBLES: ReadonlyArray<EstadoOrden> = [
 ]
 
 const COLOR_ETAPA: Record<EstadoOrden, string> = {
-  Recibido: 'bg-sky-400',
-  Diagnostico: 'bg-violet-400',
-  Reparacion: 'bg-amber-400',
+  Recibido: 'bg-slate-400',
+  Diagnostico: 'bg-slate-600',
+  Reparacion: 'bg-amber-500',
   Listo: 'bg-positive',
-  Entregado: 'bg-white/35',
+  Entregado: 'bg-slate-700',
   Cancelado: 'bg-negative',
 }
 
-/** Colores de las gráficas (tonos del tema oscuro pedidos). */
+/** Paleta sobria de las gráficas (APEX GP Premium): grises + dorado. */
 const COLOR_ETAPA_HEX: Record<EstadoOrden, string> = {
-  Recibido: '#38bdf8',
-  Diagnostico: '#a78bfa',
+  Recibido: '#94a3b8',
+  Diagnostico: '#64748b',
   Reparacion: '#f59e0b',
   Listo: '#10b981',
-  Entregado: '#a1a1a1',
-  Cancelado: '#f87171',
+  Entregado: '#525252',
+  Cancelado: '#b91c1c',
 }
 
-const COLOR_LINEA = '#38bdf8'
+const COLOR_LINEA = '#f59e0b'
 
 /** Tooltip de recharts con los colores del tema oscuro. */
 const ESTILO_TOOLTIP = {
@@ -108,30 +108,31 @@ interface Indicador {
 }
 
 /**
- * Estilos de estado para las tarjetas KPI: borde + acento lateral en
- * verde (positivo), ámbar (alerta) y rojo (crítico).
+ * Estilos de estado para las tarjetas KPI (APEX GP Premium): borde gris
+ * oscuro con sombra suave. Solo el icono y el número pueden llevar un
+ * toque de color (gris claro o dorado sutil en las alertas).
  */
 const TONO_KPI: Record<
   NonNullable<Indicador['tono']>,
   { borde: string; acento: string; icono: string; valor: string }
 > = {
   positivo: {
-    borde: 'border-positive/40 hover:border-positive/60',
-    acento: 'bg-positive',
-    icono: 'border-positive/30 bg-positive/10 text-positive',
-    valor: 'text-positive',
+    borde: 'border-slate-800 hover:border-slate-700',
+    acento: 'bg-slate-600',
+    icono: 'border-slate-700 bg-white/[0.03] text-slate-300',
+    valor: 'text-foreground',
   },
   alerta: {
-    borde: 'border-amber-400/40 hover:border-amber-400/60',
-    acento: 'bg-amber-400',
-    icono: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+    borde: 'border-slate-800 hover:border-slate-700',
+    acento: 'bg-amber-500/80',
+    icono: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
     valor: 'text-amber-300',
   },
   critico: {
-    borde: 'border-negative/40 hover:border-negative/60',
-    acento: 'bg-negative',
-    icono: 'border-negative/30 bg-negative/10 text-negative',
-    valor: 'text-negative',
+    borde: 'border-slate-800 hover:border-slate-700',
+    acento: 'bg-slate-600',
+    icono: 'border-slate-700 bg-white/[0.03] text-slate-300',
+    valor: 'text-foreground',
   },
 }
 
@@ -480,7 +481,10 @@ export function Dashboard() {
 
         {puedeGestionar ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/ordenes/nuevo" className={clasesBoton('primario', 'px-3 py-2 text-xs')}>
+            <Link
+              to="/ordenes/nuevo"
+              className="inline-flex items-center justify-center gap-2 rounded-panel bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            >
               <Plus className="h-3.5 w-3.5" />
               Nueva orden
             </Link>
@@ -521,7 +525,7 @@ export function Dashboard() {
                   >
                     <defs>
                       <linearGradient id="degradadoOrdenesMes" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={COLOR_LINEA} stopOpacity={0.35} />
+                        <stop offset="0%" stopColor={COLOR_LINEA} stopOpacity={0.22} />
                         <stop offset="100%" stopColor={COLOR_LINEA} stopOpacity={0} />
                       </linearGradient>
                     </defs>
@@ -699,7 +703,7 @@ export function Dashboard() {
                       className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
                         alerta.tono === 'alerta'
                           ? 'border-negative/30 bg-negative/10 text-negative'
-                          : 'border-sky-400/30 bg-sky-400/10 text-sky-300'
+                          : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
                       }`}>
                     {alerta.tono === 'alerta' ? (
                       <AlertTriangle className="h-3 w-3" />
@@ -769,7 +773,7 @@ export function Dashboard() {
                       <td className="px-4 py-3.5 sm:px-5">
                         <Link
                           to={`/ordenes/${orden.id}`}
-                          className="font-semibold text-sky-300 tabular-nums transition-colors hover:text-sky-200 hover:underline"
+                          className="font-semibold text-amber-300 tabular-nums transition-colors hover:text-amber-200 hover:underline"
                         >
                           ORD-{String(orden.id).padStart(4, '0')}
                         </Link>

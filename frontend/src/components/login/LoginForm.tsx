@@ -142,7 +142,7 @@ export function LoginForm() {
           Correo electrónico
         </label>
         <div
-          className={`flex min-h-[52px] items-center rounded-panel border bg-slate-900 transition focus-within:border-sky-500 focus-within:ring-2 focus-within:ring-sky-500/20 ${
+          className={`flex min-h-[52px] items-center rounded-panel border bg-slate-900 transition focus-within:border-amber-500/80 focus-within:ring-2 focus-within:ring-amber-500/20 ${
             errores.correo ? 'border-negative/50' : 'border-slate-700'
           }`}
         >
@@ -187,7 +187,7 @@ export function LoginForm() {
           checked={mantenerSesion}
           onChange={(event) => setMantenerSesion(event.target.checked)}
           disabled={cargando || bloqueado}
-          className="h-4 w-4 shrink-0 accent-sky-500"
+          className="h-4 w-4 shrink-0 accent-amber-500"
         />
         Mantener sesión iniciada en este equipo
       </label>
@@ -211,7 +211,7 @@ export function LoginForm() {
         type="submit"
         disabled={cargando || bloqueado}
         aria-busy={cargando}
-        className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-panel bg-gradient-to-r from-sky-500 to-blue-600 px-4 py-3 text-[15px] font-bold text-white transition duration-200 hover:shadow-[0_0_20px_rgba(56,189,248,0.5)] hover:brightness-110 active:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-not-allowed disabled:opacity-55"
+        className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-panel bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-3 text-[15px] font-bold text-slate-950 transition duration-200 hover:shadow-[0_0_20px_rgba(245,158,11,0.45)] hover:brightness-110 active:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-55"
       >
         {cargando ? (
           <>
@@ -231,7 +231,7 @@ export function LoginForm() {
               'Pide a tu administrador que restablezca tu contraseña.',
             )
           }
-          className="min-h-11 px-2 text-[13px] text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-sky-300"
+          className="min-h-11 px-2 text-[13px] text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-amber-300"
         >
           ¿Olvidaste tu contraseña?
         </button>

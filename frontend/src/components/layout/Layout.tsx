@@ -80,12 +80,12 @@ export function Layout() {
         }`}
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-950 px-4 lg:hidden">
-          {/* Marca estilo APEX GP: logo en cian eléctrico + texto blanco legible */}
+          {/* Marca estilo APEX GP Premium: logo dorado + texto blanco legible */}
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo
               tamano={26}
               mostrarTexto={false}
-              className="[&_svg]:text-sky-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
+              className="[&_svg]:text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.4)]"
             />
             <div className="flex min-w-0 flex-col leading-none">
               <span className="truncate text-[12px] font-black tracking-[0.12em] text-white">

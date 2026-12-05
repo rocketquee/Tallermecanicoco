@@ -28,7 +28,7 @@ import { format, startOfWeek, endOfWeek, addDays, isBefore, parseISO } from 'dat
 import { es } from 'date-fns/locale'
 
 const ESTADOS_CITA = [
-  { valor: 'Agendada', etiqueta: 'Agendada', color: 'border-sky-400/25 bg-sky-400/10 text-sky-300' },
+  { valor: 'Agendada', etiqueta: 'Agendada', color: 'border-slate-500/30 bg-slate-500/10 text-slate-300' },
   { valor: 'Confirmada', etiqueta: 'Confirmada', color: 'border-positive/25 bg-positive/10 text-positive' },
   { valor: 'Cumplida', etiqueta: 'Cumplida', color: 'border-violet-400/25 bg-violet-400/10 text-violet-300' },
   { valor: 'No_asistio', etiqueta: 'No asistió', color: 'border-amber-400/25 bg-amber-400/10 text-amber-300' },
@@ -41,7 +41,7 @@ function getEstadoInfo(estado: string) {
 
 /** Barra lateral de color por estado en cada tarjeta de cita. */
 const BARRA_CITA: Record<string, string> = {
-  Agendada: 'bg-sky-400',
+  Agendada: 'bg-slate-400',
   Confirmada: 'bg-positive',
   Cumplida: 'bg-violet-400',
   No_asistio: 'bg-amber-400',
@@ -385,11 +385,11 @@ export function Citas() {
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <label className="flex items-center gap-2 text-[12px]">
-                <input type="checkbox" checked={formRecogida} onChange={e => setFormRecogida(e.target.checked)} className="h-3.5 w-3.5 rounded border-line bg-white/5 text-sky-500" />
+                <input type="checkbox" checked={formRecogida} onChange={e => setFormRecogida(e.target.checked)} className="h-3.5 w-3.5 rounded border-line bg-white/5 text-amber-500" />
                 Recogida a domicilio
               </label>
               <label className="flex items-center gap-2 text-[12px]">
-                <input type="checkbox" checked={formAutoCortesia} onChange={e => setFormAutoCortesia(e.target.checked)} className="h-3.5 w-3.5 rounded border-line bg-white/5 text-sky-500" />
+                <input type="checkbox" checked={formAutoCortesia} onChange={e => setFormAutoCortesia(e.target.checked)} className="h-3.5 w-3.5 rounded border-line bg-white/5 text-amber-500" />
                 Requiere auto de cortesía
               </label>
             </div>
@@ -411,13 +411,13 @@ export function Citas() {
           const citasDia = citasPorDia[clave] ?? []
           const esHoy = clave === hoy
           return (
-            <div key={clave} className={`relative overflow-hidden rounded-panel border bg-panel shadow-[0_12px_28px_-22px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_44px_-22px_rgba(0,0,0,0.9)] ${esHoy ? 'border-sky-400/60 ring-1 ring-sky-400/30 shadow-[0_0_30px_-6px_rgba(56,189,248,0.5)] hover:border-sky-400/80' : 'border-line hover:border-line-strong'}`}>
+            <div key={clave} className={`relative overflow-hidden rounded-panel border bg-panel shadow-[0_12px_28px_-22px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_44px_-22px_rgba(0,0,0,0.9)] ${esHoy ? 'border-amber-400/60 ring-1 ring-amber-400/30 shadow-[0_0_30px_-6px_rgba(245,158,11,0.4)] hover:border-amber-400/80' : 'border-line hover:border-line-strong'}`}>
               {esHoy && (
-                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400 to-transparent" />
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
               )}
-              <div className={`px-3 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] ${esHoy ? 'bg-gradient-to-r from-sky-400/15 via-sky-400/10 to-sky-400/5 text-sky-300' : 'bg-white/[0.03] text-muted'}`}>
+              <div className={`px-3 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] ${esHoy ? 'bg-gradient-to-r from-amber-400/15 via-amber-400/10 to-amber-400/5 text-amber-300' : 'bg-white/[0.03] text-muted'}`}>
                 {format(dia, 'EEEE d MMM', { locale: es })}
-                {esHoy && <span className="ml-1.5 rounded-full bg-sky-400 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-surface uppercase shadow-[0_0_12px_rgba(56,189,248,0.6)]">Hoy</span>}
+                {esHoy && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-950 uppercase shadow-[0_0_12px_rgba(245,158,11,0.5)]">Hoy</span>}
               </div>
               <div className="max-h-[500px] space-y-2 overflow-y-auto p-2">
                 {citasDia.length === 0 ? (

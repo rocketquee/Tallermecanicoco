@@ -41,7 +41,7 @@ export function Sidebar({
           : 'lg:w-[var(--sidebar-width)]'
       }`}
     >
-      {/* Marca APEX GP y control para colapsar: logo en cian eléctrico sobre
+      {/* Marca APEX GP Premium y control para colapsar: logo dorado sobre
           fondo oscuro profundo con borde inferior sutil. */}
       <div
         className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-800 px-3 ${
@@ -51,20 +51,15 @@ export function Sidebar({
         <Logo
           tamano={26}
           mostrarTexto={false}
-          className="shrink-0 [&_svg]:text-sky-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.45)]"
+          className="shrink-0 [&_svg]:text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.4)]"
         />
-        <div
-          className={`flex min-w-0 flex-1 flex-col leading-none ${
+        <span
+          className={`min-w-0 flex-1 truncate text-[12px] font-black tracking-[0.12em] text-white ${
             colapsado ? 'lg:hidden' : ''
           }`}
         >
-          <span className="truncate text-[12px] font-black tracking-[0.12em] text-white">
-            APEX ELITE MOTORSPORT
-          </span>
-          <span className="mt-1 text-xs font-medium tracking-wide text-slate-400">
-            Taller de Alto Rendimiento
-          </span>
-        </div>
+          APEX ELITE MOTORSPORT
+        </span>
 
         <button
           type="button"
@@ -111,8 +106,8 @@ export function Sidebar({
                   colapsado ? 'lg:justify-center lg:px-0' : ''
                 } ${
                   isActive
-                    ? 'border-sky-500 bg-slate-800 text-white'
-                    : 'border-transparent text-slate-300 hover:border-sky-500 hover:bg-slate-800/50 hover:text-white'
+                    ? 'border-amber-500 bg-slate-800 text-white'
+                    : 'border-transparent text-slate-300 hover:border-amber-500 hover:bg-slate-800/50 hover:text-white'
                 }`
               }
             >
@@ -121,8 +116,8 @@ export function Sidebar({
                   <Icono
                     className={`h-4 w-4 shrink-0 transition-colors ${
                       isActive
-                        ? 'text-sky-400'
-                        : 'text-slate-500 group-hover:text-sky-400'
+                        ? 'text-amber-400'
+                        : 'text-slate-500 group-hover:text-amber-300'
                     }`}
                   />
                   <span
@@ -145,7 +140,7 @@ export function Sidebar({
             colapsado ? 'lg:justify-center' : ''
           }`}
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-[10px] font-bold text-sky-300">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-400 text-[10px] font-bold text-slate-950">
             {iniciales || 'AP'}
           </span>
           <div className={`min-w-0 flex-1 ${colapsado ? 'lg:hidden' : ''}`}>

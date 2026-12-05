@@ -844,7 +844,7 @@ export function DetalleOrden() {
               <Boton
                 onClick={alAvanzarEtapa}
                 disabled={avanzando}
-                className="px-5 py-3 text-[13px] font-bold shadow-[0_16px_32px_-16px_rgba(255,255,255,0.45)] hover:-translate-y-0.5"
+                className="px-5 py-3 text-[13px] font-bold shadow-[0_16px_32px_-16px_rgba(245,158,11,0.5)] hover:-translate-y-0.5"
               >
                 {avanzando ? (
                   <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -923,9 +923,9 @@ export function DetalleOrden() {
             type="button"
             onClick={() => setTabActiva('tiempo')}
             title="Ir al cronómetro de trabajo"
-            className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 shadow-[0_0_16px_rgba(56,189,248,0.4)] transition hover:bg-sky-400/20"
+            className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.35)] transition hover:bg-amber-400/20"
           >
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
             Cronómetro activo
           </button>
         )}
@@ -957,7 +957,7 @@ export function DetalleOrden() {
               onClick={() => setTabActiva(tab.id as TabDetalle)}
               className={`flex items-center gap-1.5 px-3 py-2.5 text-[11px] font-medium transition rounded-t-panel border-b-2 -mb-px whitespace-nowrap ${
                 tabActiva === tab.id
-                  ? 'border-sky-500 text-sky-400 bg-sky-500/10'
+                  ? 'border-amber-500 text-amber-400 bg-amber-500/10'
                   : 'text-faint hover:text-foreground hover:bg-white/[0.02] border-transparent'
               }`}
             >
@@ -1078,7 +1078,7 @@ export function DetalleOrden() {
                               <span
                                 className={`mt-0.5 inline-flex shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-semibold tracking-wide uppercase ${
                                   linea.tipo === 'Servicio'
-                                    ? 'border-sky-400/30 bg-sky-400/10 text-sky-300'
+                                    ? 'border-slate-500/40 bg-slate-500/10 text-slate-300'
                                     : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
                                 }`}
                               >
@@ -1268,7 +1268,7 @@ export function DetalleOrden() {
           <Panel
             className={
               tiempoAbierto
-                ? 'border-sky-400/40 shadow-[0_0_40px_-12px_rgba(56,189,248,0.55)]'
+                ? 'border-amber-400/40 shadow-[0_0_40px_-12px_rgba(245,158,11,0.45)]'
                 : undefined
             }
           >
@@ -1277,8 +1277,8 @@ export function DetalleOrden() {
               descripcion="Registro de horas reales por tarea. Un solo cronómetro abierto por mecánico."
               extra={
                 tiempoAbierto ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-sky-300 uppercase shadow-[0_0_14px_rgba(56,189,248,0.35)]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-amber-300 uppercase shadow-[0_0_14px_rgba(245,158,11,0.35)]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
                     En curso
                   </span>
                 ) : undefined
@@ -1291,7 +1291,7 @@ export function DetalleOrden() {
             ) : (
               <>
                 {tiempoAbierto && (
-                  <div className="mx-4 mt-4 rounded-panel ring-1 ring-sky-400/40 shadow-[0_0_36px_-8px_rgba(56,189,248,0.55)] sm:mx-5">
+                  <div className="mx-4 mt-4 rounded-panel ring-1 ring-amber-400/40 shadow-[0_0_36px_-8px_rgba(245,158,11,0.45)] sm:mx-5">
                     <TiempoAbiertoPanel
                       tiempo={tiempoAbierto}
                       onDetener={async () => {
@@ -1324,7 +1324,7 @@ export function DetalleOrden() {
               <ol className="space-y-0 px-5 py-4">
                 {historial.map((etapa) => (
                   <li key={etapa.id} className="relative border-l border-line pb-5 pl-5 last:pb-0">
-                    <span className="absolute -left-1.5 top-1 h-3 w-3 rounded-full bg-sky-500" />
+                    <span className="absolute -left-1.5 top-1 h-3 w-3 rounded-full bg-amber-500" />
                     <p className="text-[12px] font-medium">
                       {etapa.etapa_anterior ? `${etapa.etapa_anterior} → ` : 'Apertura → '}
                       <strong>{etapa.etapa_nueva}</strong>
