@@ -1,7 +1,8 @@
 import { Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Menu } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { CargadorTaller } from '../ui/CargadorTaller'
+import { Logo } from '../ui/Logo'
 import { Sidebar } from './Sidebar'
 import { useAuth } from '../../context/useAuth'
 import { ErrorBoundary } from '../layout/ErrorBoundary'
@@ -79,14 +80,7 @@ export function Layout() {
         }`}
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4 lg:hidden">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-panel border border-line bg-white/[0.03]">
-              <Activity className="h-3.5 w-3.5" />
-            </span>
-            <span className="text-[12px] font-semibold tracking-tight">
-              Apex Elite Motorsport
-            </span>
-          </div>
+          <Logo tamano={26} />
 
           <button
             type="button"

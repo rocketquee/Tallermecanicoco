@@ -1,5 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
+import { format, startOfMonth, subMonths } from 'date-fns'
+import { es } from 'date-fns/locale'
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import {
   AlertTriangle,
   ArrowRight,
@@ -60,13 +75,64 @@ const COLOR_ETAPA: Record<EstadoOrden, string> = {
   Cancelado: 'bg-negative',
 }
 
+/** Colores de las gráficas (tonos del tema oscuro pedidos). */
+const COLOR_ETAPA_HEX: Record<EstadoOrden, string> = {
+  Recibido: '#38bdf8',
+  Diagnostico: '#a78bfa',
+  Reparacion: '#f59e0b',
+  Listo: '#10b981',
+  Entregado: '#a1a1a1',
+  Cancelado: '#f87171',
+}
+
+const COLOR_LINEA = '#38bdf8'
+
+/** Tooltip de recharts con los colores del tema oscuro. */
+const ESTILO_TOOLTIP = {
+  backgroundColor: '#171717',
+  border: '1px solid rgba(255, 255, 255, 0.09)',
+  borderRadius: 8,
+  fontSize: 12,
+  color: '#f5f5f5',
+} as const
+
+const ESTILO_EJE = { fill: '#737373', fontSize: 11 } as const
+
 interface Indicador {
   id: string
   etiqueta: string
   valor: string
   detalle: string
   icono: LucideIcon
-  tono?: 'positivo' | 'alerta'
+  tono?: 'positivo' | 'alerta' | 'critico'
+}
+
+/**
+ * Estilos de estado para las tarjetas KPI: borde + acento lateral en
+ * verde (positivo), ámbar (alerta) y rojo (crítico).
+ */
+const TONO_KPI: Record<
+  NonNullable<Indicador['tono']>,
+  { borde: string; acento: string; icono: string; valor: string }
+> = {
+  positivo: {
+    borde: 'border-positive/40 hover:border-positive/60',
+    acento: 'bg-positive',
+    icono: 'border-positive/30 bg-positive/10 text-positive',
+    valor: 'text-positive',
+  },
+  alerta: {
+    borde: 'border-amber-400/40 hover:border-amber-400/60',
+    acento: 'bg-amber-400',
+    icono: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+    valor: 'text-amber-300',
+  },
+  critico: {
+    borde: 'border-negative/40 hover:border-negative/60',
+    acento: 'bg-negative',
+    icono: 'border-negative/30 bg-negative/10 text-negative',
+    valor: 'text-negative',
+  },
 }
 
 interface Alerta {
@@ -213,7 +279,12 @@ export function Dashboard() {
         valor: String(resumen.stockBajo.length),
         detalle: 'Con existencia en el mínimo o menos',
         icono: PackageX,
-        tono: resumen.stockBajo.length > 0 ? 'alerta' : undefined,
+        tono:
+          resumen.stockBajo.length >= 5
+            ? 'critico'
+            : resumen.stockBajo.length > 0
+              ? 'alerta'
+              : undefined,
       })
     }
 
@@ -285,6 +356,42 @@ export function Dashboard() {
 
   const totalEtapas = Math.max(ordenes.length, 1)
 
+  // Área: órdenes creadas en cada uno de los últimos 6 meses (sirve para los
+  // 3 roles; el total en dinero es null para Mecánico, por eso se cuenta).
+  const datosMensuales = useMemo(() => {
+    const hoy = new Date()
+    return Array.from({ length: 6 }, (_, i) => startOfMonth(subMonths(hoy, 5 - i))).map(
+      (inicio) => {
+        const fin = subMonths(inicio, -1)
+        const cantidad = ordenes.filter((orden) => {
+          const fecha = new Date(orden.created_at)
+          return fecha >= inicio && fecha < fin
+        }).length
+        const etiqueta = format(inicio, 'MMM', { locale: es })
+        return {
+          mes: etiqueta.charAt(0).toUpperCase() + etiqueta.slice(1),
+          ordenes: cantidad,
+        }
+      },
+    )
+  }, [ordenes])
+
+  // Pastel: distribución de órdenes por estado (solo estados con datos).
+  const datosEstados = useMemo(
+    () =>
+      ETAPAS_VISIBLES.map((etapa) => ({
+        estado:
+          etapa === 'Diagnostico'
+            ? 'Diagnóstico'
+            : etapa === 'Reparacion'
+              ? 'Reparación'
+              : etapa,
+        cantidad: ordenes.filter((orden) => orden.estado === etapa).length,
+        color: COLOR_ETAPA_HEX[etapa],
+      })).filter((dato) => dato.cantidad > 0),
+    [ordenes],
+  )
+
   return (
     <div className="mx-auto w-full max-w-[1500px]">
       <DashboardHeader
@@ -312,12 +419,13 @@ export function Dashboard() {
         ) : null}
 
         {cargando && ordenes.length === 0 ? (
-          <div className="grid gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 4 }, (_, indice) => (
               <div
                 key={indice}
-                className="flex animate-pulse flex-col gap-3 bg-panel px-4 py-5"
+                className="flex animate-pulse flex-col gap-3 rounded-panel border border-line bg-panel px-4 py-5 shadow-[0_14px_30px_-22px_rgba(0,0,0,0.8)]"
               >
+                <div className="h-9 w-9 rounded-[10px] bg-white/[0.06]" />
                 <div className="h-3 w-24 rounded bg-white/[0.06]" />
                 <div className="h-7 w-16 rounded bg-white/[0.06]" />
                 <div className="h-3 w-32 rounded bg-white/[0.06]" />
@@ -327,30 +435,46 @@ export function Dashboard() {
         ) : (
           <section
             aria-label="Indicadores del taller"
-            className="grid gap-px overflow-hidden rounded-panel border border-line bg-line sm:grid-cols-2 xl:grid-cols-4"
+            className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
           >
-            {indicadores.map(({ id, etiqueta, valor, detalle, icono: Icono, tono }) => (
-              <div key={id} className="flex min-w-0 flex-col bg-panel px-4 py-4 transition-colors hover:bg-white/[0.025]">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[11px] font-medium tracking-wide text-muted">
-                    {etiqueta}
-                  </p>
-                  <Icono className="h-3.5 w-3.5 shrink-0 text-faint" strokeWidth={1.7} />
-                </div>
-                <p
-                  className={`mt-2 text-[24px] leading-none font-semibold tracking-tight tabular-nums ${
-                    tono === 'alerta'
-                      ? 'text-negative'
-                      : tono === 'positivo'
-                        ? 'text-positive'
-                        : 'text-foreground'
+            {indicadores.map(({ id, etiqueta, valor, detalle, icono: Icono, tono }) => {
+              const estilos = tono ? TONO_KPI[tono] : null
+              return (
+                <div
+                  key={id}
+                  className={`relative flex min-w-0 flex-col overflow-hidden rounded-panel border bg-panel px-4 py-4 shadow-[0_14px_30px_-22px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_44px_-24px_rgba(0,0,0,0.9)] ${
+                    estilos ? estilos.borde : 'border-line hover:border-line-strong'
                   }`}
                 >
-                  {valor}
-                </p>
-                <p className="mt-2 truncate text-[10.5px] text-faint">{detalle}</p>
-              </div>
-            ))}
+                  {estilos ? (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-y-0 left-0 w-[3px] ${estilos.acento}`}
+                    />
+                  ) : null}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-[11px] font-medium tracking-wide text-muted">
+                      {etiqueta}
+                    </p>
+                    <span
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border ${
+                        estilos ? estilos.icono : 'border-line bg-white/[0.03] text-muted'
+                      }`}
+                    >
+                      <Icono className="h-5 w-5" strokeWidth={1.7} />
+                    </span>
+                  </div>
+                  <p
+                    className={`mt-3 text-[26px] leading-none font-bold tracking-tight tabular-nums ${
+                      estilos ? estilos.valor : 'text-foreground'
+                    }`}
+                  >
+                    {valor}
+                  </p>
+                  <p className="mt-2 truncate text-[10.5px] text-faint">{detalle}</p>
+                </div>
+              )
+            })}
           </section>
         )}
 
@@ -370,6 +494,113 @@ export function Dashboard() {
             </Link>
           </div>
         ) : null}
+
+        {/* Gráficas interactivas: área con órdenes por mes y pastel por estado */}
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <Panel className="overflow-hidden">
+            <PanelCabecera
+              titulo="Órdenes por mes"
+              descripcion="Órdenes creadas en los últimos 6 meses."
+            />
+            {ordenes.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <Inbox className="mx-auto h-5 w-5 text-faint" strokeWidth={1.7} />
+                <p className="mt-3 text-[13px] font-medium text-foreground">
+                  Todavía no hay órdenes registradas
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  La gráfica aparecerá cuando exista movimiento.
+                </p>
+              </div>
+            ) : (
+              <div className="h-[260px] px-2 py-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart
+                    data={datosMensuales}
+                    margin={{ top: 8, right: 12, left: -12, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="degradadoOrdenesMes" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor={COLOR_LINEA} stopOpacity={0.35} />
+                        <stop offset="100%" stopColor={COLOR_LINEA} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+                    <XAxis
+                      dataKey="mes"
+                      tickLine={false}
+                      axisLine={{ stroke: 'var(--color-line)' }}
+                      tick={ESTILO_EJE}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      tick={ESTILO_EJE}
+                      allowDecimals={false}
+                    />
+                    <Tooltip
+                      contentStyle={ESTILO_TOOLTIP}
+                      labelStyle={{ color: '#a1a1a1', marginBottom: 4 }}
+                      cursor={{ stroke: 'rgba(255,255,255,0.15)' }}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="ordenes"
+                      name="Órdenes creadas"
+                      stroke={COLOR_LINEA}
+                      strokeWidth={2}
+                      fill="url(#degradadoOrdenesMes)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Panel>
+
+          <Panel className="overflow-hidden">
+            <PanelCabecera
+              titulo="Órdenes por estado"
+              descripcion="Distribución actual por etapa del flujo."
+            />
+            {datosEstados.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <Inbox className="mx-auto h-5 w-5 text-faint" strokeWidth={1.7} />
+                <p className="mt-3 text-[13px] font-medium text-foreground">
+                  Sin órdenes para graficar
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  El pastel aparecerá con la primera orden.
+                </p>
+              </div>
+            ) : (
+              <div className="h-[260px] py-4">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={datosEstados}
+                      dataKey="cantidad"
+                      nameKey="estado"
+                      innerRadius={52}
+                      outerRadius={82}
+                      paddingAngle={3}
+                      stroke="none"
+                    >
+                      {datosEstados.map((dato) => (
+                        <Cell key={dato.estado} fill={dato.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={ESTILO_TOOLTIP} labelStyle={{ color: '#a1a1a1' }} />
+                    <Legend
+                      iconType="circle"
+                      iconSize={8}
+                      wrapperStyle={{ fontSize: 11, color: '#a1a1a1', paddingTop: 8 }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </Panel>
+        </div>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <Panel>
@@ -520,46 +751,50 @@ export function Dashboard() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-[12px]">
-                <thead className="border-b border-line text-[10px] tracking-[0.08em] text-faint uppercase">
+                <thead className="border-b border-line-strong bg-white/[0.02] text-[10px] tracking-[0.08em] text-faint uppercase">
                   <tr>
-                    <th className="px-4 py-2.5 font-medium sm:px-5">Orden</th>
-                    <th className="px-4 py-2.5 font-medium">Vehículo</th>
-                    <th className="px-4 py-2.5 font-medium">Cliente</th>
-                    <th className="px-4 py-2.5 font-medium">Etapa</th>
-                    <th className="px-4 py-2.5 font-medium">Actualizada</th>
-                    <th className="px-4 py-2.5 text-right font-medium sm:px-5">
+                    <th className="px-4 py-3 font-semibold sm:px-5">Orden</th>
+                    <th className="px-4 py-3 font-semibold">Vehículo</th>
+                    <th className="px-4 py-3 font-semibold">Cliente</th>
+                    <th className="px-4 py-3 font-semibold">Etapa</th>
+                    <th className="px-4 py-3 font-semibold">Actualizada</th>
+                    <th className="px-4 py-3 text-right font-semibold sm:px-5">
                       Total
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {recientes.map((orden) => (
-                    <tr key={orden.id} className="transition hover:bg-white/[0.03]">
-                      <td className="px-4 py-3 sm:px-5">
+                    <tr key={orden.id} className="transition-colors hover:bg-white/[0.04]">
+                      <td className="px-4 py-3.5 sm:px-5">
                         <Link
                           to={`/ordenes/${orden.id}`}
-                          className="font-medium text-foreground tabular-nums hover:underline"
+                          className="font-semibold text-sky-300 tabular-nums transition-colors hover:text-sky-200 hover:underline"
                         >
                           ORD-{String(orden.id).padStart(4, '0')}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-muted">
-                        <span className="block text-foreground">
+                      <td className="px-4 py-3.5 text-muted">
+                        <span className="block font-medium text-foreground">
                           {orden.vehiculo_marca} {orden.vehiculo_modelo}
                         </span>
                         <span className="text-[10px] text-faint">
                           {orden.vehiculo_placas}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-muted">{orden.cliente_nombre}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5 text-muted">{orden.cliente_nombre}</td>
+                      <td className="px-4 py-3.5">
                         <EtiquetaOrden estado={orden.estado} />
                       </td>
-                      <td className="px-4 py-3 text-muted">
+                      <td className="px-4 py-3.5 text-muted">
                         {formatearFechaCorta(orden.updated_at.slice(0, 10))}
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-muted sm:px-5">
-                        {orden.total === null ? 'No visible' : formatearMoneda(Number(orden.total))}
+                      <td className="px-4 py-3.5 text-right font-medium tabular-nums text-foreground sm:px-5">
+                        {orden.total === null ? (
+                          <span className="font-normal text-faint">No visible</span>
+                        ) : (
+                          formatearMoneda(Number(orden.total))
+                        )}
                       </td>
                     </tr>
                   ))}

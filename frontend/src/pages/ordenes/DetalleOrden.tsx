@@ -841,11 +841,15 @@ export function DetalleOrden() {
               Actualizar
             </Boton>
             {puedeAvanzar && siguiente && (
-              <Boton onClick={alAvanzarEtapa} disabled={avanzando}>
+              <Boton
+                onClick={alAvanzarEtapa}
+                disabled={avanzando}
+                className="px-5 py-3 text-[13px] font-bold shadow-[0_16px_32px_-16px_rgba(255,255,255,0.45)] hover:-translate-y-0.5"
+              >
                 {avanzando ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
                 ) : (
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
                 )}
                 {avanzando
                   ? 'Avanzando…'
@@ -914,6 +918,17 @@ export function DetalleOrden() {
         <span className="rounded-full border border-line bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-muted">
           Responsable: {orden.mecanico_nombre ?? 'Sin asignar'}
         </span>
+        {tiempoAbierto && (
+          <button
+            type="button"
+            onClick={() => setTabActiva('tiempo')}
+            title="Ir al cronómetro de trabajo"
+            className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-sky-300 shadow-[0_0_16px_rgba(56,189,248,0.4)] transition hover:bg-sky-400/20"
+          >
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+            Cronómetro activo
+          </button>
+        )}
         {!orden.activo && (
           <span className="rounded-full border border-negative/30 bg-negative/10 px-2.5 py-1 text-[11px] font-medium text-negative">
             Orden dada de baja
@@ -1250,10 +1265,24 @@ export function DetalleOrden() {
       {/* Tab: Tiempo */}
       {tabActiva === 'tiempo' && (
         <div role="tabpanel" id="panel-tiempo" aria-labelledby="tab-tiempo" className="lg:col-span-2 space-y-5">
-          <Panel>
+          <Panel
+            className={
+              tiempoAbierto
+                ? 'border-sky-400/40 shadow-[0_0_40px_-12px_rgba(56,189,248,0.55)]'
+                : undefined
+            }
+          >
             <PanelCabecera
               titulo="Cronómetro de trabajo"
               descripcion="Registro de horas reales por tarea. Un solo cronómetro abierto por mecánico."
+              extra={
+                tiempoAbierto ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/40 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-sky-300 uppercase shadow-[0_0_14px_rgba(56,189,248,0.35)]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-400" />
+                    En curso
+                  </span>
+                ) : undefined
+              }
             />
             {cargandoTiempos ? (
               <div className="flex items-center justify-center py-8">
@@ -1262,17 +1291,19 @@ export function DetalleOrden() {
             ) : (
               <>
                 {tiempoAbierto && (
-                  <TiempoAbiertoPanel
-                    tiempo={tiempoAbierto}
-                    onDetener={async () => {
-                      try {
-                        await detenerTiempo()
-                        setRecarga((v) => v + 1)
-                      } catch (e) {
-                        console.error(e)
-                      }
-                    }}
-                  />
+                  <div className="mx-4 mt-4 rounded-panel ring-1 ring-sky-400/40 shadow-[0_0_36px_-8px_rgba(56,189,248,0.55)] sm:mx-5">
+                    <TiempoAbiertoPanel
+                      tiempo={tiempoAbierto}
+                      onDetener={async () => {
+                        try {
+                          await detenerTiempo()
+                          setRecarga((v) => v + 1)
+                        } catch (e) {
+                          console.error(e)
+                        }
+                      }}
+                    />
+                  </div>
                 )}
                 <TiemposListado tiempos={tiempos} />
               </>

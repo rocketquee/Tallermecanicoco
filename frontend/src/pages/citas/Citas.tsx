@@ -39,6 +39,15 @@ function getEstadoInfo(estado: string) {
   return ESTADOS_CITA.find(e => e.valor === estado) ?? ESTADOS_CITA[0]
 }
 
+/** Barra lateral de color por estado en cada tarjeta de cita. */
+const BARRA_CITA: Record<string, string> = {
+  Agendada: 'bg-sky-400',
+  Confirmada: 'bg-positive',
+  Cumplida: 'bg-violet-400',
+  No_asistio: 'bg-amber-400',
+  Cancelada: 'bg-negative',
+}
+
 export function Citas() {
   const { usuario } = useAuth()
   const puedeGestionar = usuario?.rol === 'Administrador' || usuario?.rol === 'Recepcion'
@@ -402,14 +411,17 @@ export function Citas() {
           const citasDia = citasPorDia[clave] ?? []
           const esHoy = clave === hoy
           return (
-            <div key={clave} className={`relative overflow-hidden rounded-panel border transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_16px_32px_-20px_rgba(0,0,0,0.7)] ${esHoy ? 'border-sky-400/50 bg-sky-400/5 shadow-[0_0_24px_-8px_rgba(56,189,248,0.35)]' : 'border-line bg-panel'}`}>
-              <div className={`px-3 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] ${esHoy ? 'bg-sky-400/10 text-sky-300' : 'bg-white/[0.03] text-muted'}`}>
+            <div key={clave} className={`relative overflow-hidden rounded-panel border bg-panel shadow-[0_12px_28px_-22px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_44px_-22px_rgba(0,0,0,0.9)] ${esHoy ? 'border-sky-400/60 ring-1 ring-sky-400/30 shadow-[0_0_30px_-6px_rgba(56,189,248,0.5)] hover:border-sky-400/80' : 'border-line hover:border-line-strong'}`}>
+              {esHoy && (
+                <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400 to-transparent" />
+              )}
+              <div className={`px-3 py-2.5 text-center text-[11px] font-semibold uppercase tracking-[0.08em] ${esHoy ? 'bg-gradient-to-r from-sky-400/15 via-sky-400/10 to-sky-400/5 text-sky-300' : 'bg-white/[0.03] text-muted'}`}>
                 {format(dia, 'EEEE d MMM', { locale: es })}
-                {esHoy && <span className="ml-1.5 rounded bg-sky-400 px-1.5 py-0.5 text-[9px] font-bold text-surface">Hoy</span>}
+                {esHoy && <span className="ml-1.5 rounded-full bg-sky-400 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-surface uppercase shadow-[0_0_12px_rgba(56,189,248,0.6)]">Hoy</span>}
               </div>
               <div className="max-h-[500px] space-y-2 overflow-y-auto p-2">
                 {citasDia.length === 0 ? (
-                  <div className="rounded-[6px] border border-dashed border-line py-4">
+                  <div className="rounded-[6px] border border-dashed border-line bg-white/[0.015] py-4">
                     <p className="text-center text-[11px] text-faint">Sin citas</p>
                   </div>
                 ) : (
@@ -419,7 +431,8 @@ export function Citas() {
                     const hora = fechaCita ? format(fechaCita, 'HH:mm') : '—'
                     const fin = fechaCita ? format(fechaCita.getTime() + (cita.duracion_min ?? 60) * 60000, 'HH:mm') : '—'
                     return (
-                      <div key={cita.id} className="relative rounded-panel border border-line bg-white/[0.02] p-2.5 text-[11px] transition-all duration-150 hover:border-line-strong hover:bg-white/[0.05] hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,0.7)]">
+                      <div key={cita.id} className="relative overflow-hidden rounded-panel border border-line bg-white/[0.02] p-2.5 pl-3 text-[11px] shadow-[0_8px_20px_-18px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:bg-white/[0.06] hover:shadow-[0_16px_30px_-18px_rgba(0,0,0,0.85)]">
+                        <span aria-hidden="true" className={`absolute inset-y-2 left-0 w-[3px] rounded-full ${BARRA_CITA[cita.estado] ?? 'bg-white/20'}`} />
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold text-foreground">{cita.vehiculo_marca} {cita.vehiculo_modelo}</p>

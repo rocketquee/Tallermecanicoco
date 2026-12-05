@@ -154,14 +154,227 @@ def _generar_excel(datos: List[dict], nombre_hoja: str) -> BytesIO:
     return output
 
 
-def _generar_pdf(datos: List[dict], titulo: str) -> BytesIO:
-    """Genera un PDF simple con reportlab."""
+def _a_float(valor) -> float:
+    """Convierte Decimal/str/None a float para las gráficas (0 si falla)."""
+    try:
+        return float(valor) if valor is not None else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+# Paleta de las gráficas: mismos tonos que el tema oscuro del frontend.
+_COLORES_GRAFICA = ["#38bdf8", "#10b981", "#f59e0b", "#a78bfa", "#f87171", "#a1a1a1"]
+
+
+def _grafica_reporte(nombre_reporte: str, datos: List[dict]) -> Optional[BytesIO]:
+    """Genera la gráfica del reporte como imagen PNG con matplotlib.
+
+    Devuelve un ``BytesIO`` con el PNG listo para incrustar en el PDF.
+    Sin datos dibuja una gráfica con el texto "Sin datos"; si la generación
+    falla por cualquier otra razón devuelve ``None`` y el PDF se genera de
+    todos modos (solo con la tabla).
+    """
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")  # backend sin pantalla, seguro en el servidor
+        import matplotlib.pyplot as plt
+        from matplotlib.ticker import FuncFormatter
+        from numbers import Number
+    except ImportError:
+        raise HTTPException(
+            status_code=500,
+            detail="matplotlib no instalado. Ejecuta: pip install matplotlib",
+        )
+
+    fig = None
+    try:
+        fig, ax = plt.subplots(figsize=(10, 3.2), dpi=150)
+        fig.patch.set_facecolor("white")
+        ax.set_facecolor("white")
+
+        def estilo_ejes():
+            for spine in ax.spines.values():
+                spine.set_color("#d4d4d4")
+            ax.tick_params(colors="#525252", labelsize=8)
+            ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
+            ax.set_axisbelow(True)
+
+        def formato_miles(eje_x: bool = False):
+            fmt = FuncFormatter(
+                lambda x, _: f"{x / 1000:.0f}k" if abs(x) >= 1000 else f"{x:,.0f}"
+            )
+            (ax.xaxis if eje_x else ax.yaxis).set_major_formatter(fmt)
+
+        def sin_datos():
+            ax.text(
+                0.5,
+                0.5,
+                "Sin datos para el período seleccionado",
+                ha="center",
+                va="center",
+                fontsize=13,
+                color="#737373",
+                transform=ax.transAxes,
+            )
+            ax.set_axis_off()
+
+        if not datos:
+            sin_datos()
+        elif nombre_reporte == "ingresos_mecanico":
+            # Barras horizontales: ingreso total por mecánico.
+            etiquetas = [
+                str(d.get("mecanico_nombre", f"M{d.get('mecanico_id', '?')}"))
+                for d in datos
+            ]
+            valores = [_a_float(d.get("ingreso_total")) for d in datos]
+            ax.barh(etiquetas, valores, color="#38bdf8")
+            ax.invert_yaxis()
+            ax.set_title("Ingresos por mecánico (MXN)", fontsize=11, color="#171717", pad=8)
+            ax.set_xlabel("MXN", fontsize=8, color="#525252")
+            estilo_ejes()
+            ax.grid(axis="x", color="#e5e5e5", linewidth=0.8)
+            ax.grid(axis="y", visible=False)
+            formato_miles(eje_x=True)
+        elif nombre_reporte == "carga_trabajo":
+            # Pastel: distribución de la carga actual entre mecánicos.
+            etiquetas = [str(d.get("mecanico_nombre", "?")) for d in datos]
+            valores = [_a_float(d.get("ordenes_en_progreso")) for d in datos]
+            if sum(valores) == 0:
+                valores = [_a_float(d.get("ordenes_asignadas")) for d in datos]
+            if sum(valores) == 0:
+                sin_datos()
+            else:
+                ax.pie(
+                    valores,
+                    labels=etiquetas,
+                    colors=_COLORES_GRAFICA,
+                    autopct="%1.0f%%",
+                    startangle=90,
+                    textprops={"fontsize": 8, "color": "#404040"},
+                )
+                ax.set_title(
+                    "Carga de trabajo actual por mecánico (órdenes en progreso)",
+                    fontsize=11,
+                    color="#171717",
+                    pad=8,
+                )
+        elif nombre_reporte == "ordenes_retrasadas":
+            # Barras verticales: días de retraso por orden (colores por severidad).
+            etiquetas = [
+                f"ORD-{d.get('orden_numero', d.get('orden_id', '?'))}" for d in datos
+            ]
+            dias = [_a_float(d.get("dias_en_etapa")) for d in datos]
+            colores = [
+                "#f87171" if d >= 10 else "#f59e0b" if d >= 7 else "#38bdf8"
+                for d in dias
+            ]
+            ax.bar(etiquetas, dias, color=colores)
+            ax.set_title(
+                "Días de retraso por orden (sin cambio > 5 días)",
+                fontsize=11,
+                color="#171717",
+                pad=8,
+            )
+            ax.set_ylabel("días", fontsize=8, color="#525252")
+            estilo_ejes()
+            plt.setp(ax.get_xticklabels(), rotation=30, ha="right", fontsize=7)
+        elif nombre_reporte == "piezas_por_pedir":
+            # Barras horizontales: stock actual de cada pieza crítica.
+            etiquetas = [str(d.get("refaccion_nombre", "?")) for d in datos]
+            stock = [_a_float(d.get("stock_actual")) for d in datos]
+            ax.barh(etiquetas, stock, color="#f59e0b")
+            ax.invert_yaxis()
+            ax.set_title(
+                "Stock actual de piezas por pedir", fontsize=11, color="#171717", pad=8
+            )
+            ax.set_xlabel("unidades", fontsize=8, color="#525252")
+            estilo_ejes()
+            ax.grid(axis="x", color="#e5e5e5", linewidth=0.8)
+            ax.grid(axis="y", visible=False)
+        elif nombre_reporte == "margen_orden":
+            # Barras verticales: margen % por orden (verde positivo / rojo negativo).
+            etiquetas = [
+                f"ORD-{d.get('orden_numero', d.get('orden_id', '?'))}" for d in datos
+            ]
+            porcentajes = [_a_float(d.get("margen_porcentaje")) for d in datos]
+            colores = ["#10b981" if p >= 0 else "#f87171" for p in porcentajes]
+            ax.bar(etiquetas, porcentajes, color=colores)
+            ax.axhline(0, color="#a1a1a1", linewidth=0.8)
+            ax.set_title(
+                "Margen (%) por orden entregada", fontsize=11, color="#171717", pad=8
+            )
+            ax.set_ylabel("%", fontsize=8, color="#525252")
+            estilo_ejes()
+            plt.setp(ax.get_xticklabels(), rotation=30, ha="right", fontsize=7)
+        elif nombre_reporte == "valor_custodia":
+            # Barra única: valor total de los vehículos en custodia.
+            fila = datos[0]
+            valor = _a_float(fila.get("valor"))
+            autos = int(_a_float(fila.get("cantidad_autos")))
+            ax.bar(["Valor en custodia"], [valor], color="#a78bfa", width=0.4)
+            ax.set_title(
+                f"Valor total en custodia: {autos} autos ({fila.get('moneda', 'MXN')})",
+                fontsize=11,
+                color="#171717",
+                pad=8,
+            )
+            estilo_ejes()
+            formato_miles()
+        else:
+            # Reporte desconocido: barra genérica con el primer campo numérico.
+            etiquetas = [str(list(d.values())[0]) for d in datos]
+            primera_num = next(
+                (k for k in datos[0] if isinstance(datos[0].get(k), Number)), None
+            )
+            valores = (
+                [_a_float(d.get(primera_num)) for d in datos]
+                if primera_num
+                else [1.0] * len(datos)
+            )
+            ax.bar(etiquetas, valores, color="#38bdf8")
+            ax.set_title("Resumen del reporte", fontsize=11, color="#171717", pad=8)
+            estilo_ejes()
+
+        fig.tight_layout()
+        buf = BytesIO()
+        fig.savefig(buf, format="png")
+        plt.close(fig)
+        buf.seek(0)
+        return buf
+    except Exception:
+        # La gráfica nunca debe romper la exportación del PDF.
+        if fig is not None:
+            try:
+                plt.close(fig)
+            except Exception:
+                pass
+        return None
+
+
+def _generar_pdf(
+    datos: List[dict], titulo: str, nombre_reporte: Optional[str] = None
+) -> BytesIO:
+    """Genera el PDF del reporte con reportlab.
+
+    Estructura: encabezado con el logo de Apex (texto) y la fecha de
+    generación, la gráfica del reporte como imagen (matplotlib) y debajo
+    la tabla con los datos.
+    """
     try:
         from reportlab.lib.pagesizes import A4, landscape
         from reportlab.lib import colors
         from reportlab.lib.units import cm
-        from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.platypus import (
+            SimpleDocTemplate,
+            Table,
+            TableStyle,
+            Paragraph,
+            Spacer,
+            Image,
+            HRFlowable,
+        )
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     except ImportError:
         raise HTTPException(
             status_code=500,
@@ -181,10 +394,74 @@ def _generar_pdf(datos: List[dict], titulo: str) -> BytesIO:
     styles = getSampleStyleSheet()
     elements = []
 
-    # Título
-    elements.append(Paragraph(titulo, styles["Title"]))
-    elements.append(Paragraph(f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}", styles["Normal"]))
-    elements.append(Spacer(1, 12))
+    # Encabezado: logo (texto por ahora) a la izquierda, fecha a la derecha.
+    estilo_logo = ParagraphStyle(
+        "LogoApex",
+        parent=styles["Normal"],
+        fontName="Helvetica-Bold",
+        fontSize=18,
+        leading=22,
+        textColor=colors.HexColor("#0c4a6e"),
+    )
+    estilo_sublogo = ParagraphStyle(
+        "SubLogoApex",
+        parent=styles["Normal"],
+        fontSize=8,
+        leading=10,
+        textColor=colors.HexColor("#737373"),
+    )
+    estilo_fecha = ParagraphStyle(
+        "FechaReporte",
+        parent=styles["Normal"],
+        fontSize=9,
+        leading=11,
+        textColor=colors.HexColor("#525252"),
+        alignment=2,  # derecha
+    )
+    encabezado = Table(
+        [
+            [
+                [
+                    Paragraph("APEX ELITE MOTORSPORT", estilo_logo),
+                    Paragraph("Servicio automotriz de alto desempeño", estilo_sublogo),
+                ],
+                Paragraph(
+                    f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}",
+                    estilo_fecha,
+                ),
+            ]
+        ],
+        colWidths=[doc.width * 0.65, doc.width * 0.35],
+    )
+    encabezado.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+            ]
+        )
+    )
+    elements.append(encabezado)
+    elements.append(
+        HRFlowable(
+            width="100%",
+            thickness=1.2,
+            color=colors.HexColor("#38bdf8"),
+            spaceBefore=4,
+            spaceAfter=10,
+        )
+    )
+    elements.append(Paragraph(titulo, styles["Heading2"]))
+    elements.append(Spacer(1, 8))
+
+    # Gráfica del reporte generada antes de construir el PDF.
+    if nombre_reporte:
+        grafica = _grafica_reporte(nombre_reporte, datos)
+        if grafica is not None:
+            elements.append(Image(grafica, width=doc.width, height=doc.width * 0.32))
+            elements.append(Spacer(1, 12))
 
     if not datos:
         elements.append(Paragraph("Sin datos para el período seleccionado.", styles["Normal"]))
@@ -545,7 +822,9 @@ def exportar_reporte(
                 headers={"Content-Disposition": f"attachment; filename={payload.reporte}_{date.today()}.xlsx"},
             )
         else:
-            pdf = _generar_pdf(datos, payload.reporte.replace("_", " ").title())
+            pdf = _generar_pdf(
+                datos, payload.reporte.replace("_", " ").title(), payload.reporte
+            )
             return StreamingResponse(
                 pdf,
                 media_type="application/pdf",
