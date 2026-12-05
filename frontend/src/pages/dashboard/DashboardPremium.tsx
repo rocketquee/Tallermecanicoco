@@ -149,7 +149,7 @@ export function DashboardPremium() {
       descargarBlob(blob, `${reporte}_${fecha}.${tipo === 'excel' ? 'xlsx' : 'pdf'}`)
     } catch (err) {
       console.error(err)
-      alert('Error al exportar')
+      alert('Error al exportar: ' + (err instanceof Error ? err.message : 'Error desconocido'))
     } finally {
       setExportando(null)
     }
@@ -191,7 +191,7 @@ export function DashboardPremium() {
       <EncabezadoPagina
         etiqueta="Administración"
         titulo="Dashboard Premium"
-        descripcion={`Métricas en tiempo real del taller. Actualizado: ${new Date(d.actualizado_en).toLocaleString()}`}
+        descripcion={`Métricas en tiempo real del taller. Actualizado: ${d.actualizado_en ? new Date(d.actualizado_en).toLocaleString() : '—'}`}
         acciones={
           <Boton
             variante="secundario"
@@ -224,7 +224,7 @@ export function DashboardPremium() {
           icon={Star}
           color="#f59e0b"
           label="Satisfacción promedio"
-          value={d.satisfaccion.promedio.toFixed(1)}
+          value={(d.satisfaccion?.promedio ?? 0).toFixed(1)}
           subValue={`${d.satisfaccion.total_encuestas} encuestas · ${d.satisfaccion.insatisfechos} insatisfechos`}
         />
         <MetricCard
