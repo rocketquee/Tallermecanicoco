@@ -54,7 +54,7 @@ export function Layout() {
   }
 
   return (
-    <div className="min-h-screen bg-surface text-foreground">
+    <div className="min-h-screen bg-[#0a0a0a] text-foreground">
       <Sidebar
         colapsado={colapsado}
         movilAbierto={movilAbierto}
@@ -79,19 +79,19 @@ export function Layout() {
             : 'lg:pl-[var(--shell-offset)]'
         }`}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-950 px-4 lg:hidden">
-          {/* Marca estilo APEX GP Premium: logo dorado + texto blanco legible */}
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-900 bg-[#0a0a0a] px-4 lg:hidden">
+          {/* Marca: logo blanco + texto blanco legible */}
           <div className="flex min-w-0 items-center gap-2.5">
             <Logo
               tamano={26}
               mostrarTexto={false}
-              className="[&_svg]:text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.4)]"
+              className="[&_svg]:text-white"
             />
             <div className="flex min-w-0 flex-col leading-none">
               <span className="truncate text-[12px] font-black tracking-[0.12em] text-white">
                 APEX ELITE MOTORSPORT
               </span>
-              <span className="mt-1 text-[10px] font-medium tracking-wide text-slate-400">
+              <span className="mt-1 text-[10px] font-medium tracking-wide text-zinc-500">
                 Taller de Alto Rendimiento
               </span>
             </div>
@@ -101,7 +101,7 @@ export function Layout() {
             type="button"
             onClick={abrirMenu}
             aria-label="Abrir menú"
-            className="flex h-10 w-10 items-center justify-center rounded-panel border border-line text-muted transition hover:text-foreground"
+            className="flex h-10 w-10 items-center justify-center rounded-panel border border-zinc-800 text-zinc-400 transition hover:text-white"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -110,8 +110,8 @@ export function Layout() {
         <main
           className={
             esDashboard
-              ? 'min-w-0 flex-1 bg-surface'
-              : 'min-w-0 flex-1 bg-surface px-4 py-6 sm:px-6 lg:px-8'
+              ? 'min-w-0 flex-1 bg-[#0a0a0a]'
+              : 'min-w-0 flex-1 bg-[#0a0a0a] px-4 py-6 sm:px-6 lg:px-8'
           }
         >
           {/* Las pantallas se cargan por ruta; el menú lateral sigue visible

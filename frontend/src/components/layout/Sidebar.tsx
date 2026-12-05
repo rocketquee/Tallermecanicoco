@@ -33,7 +33,7 @@ export function Sidebar({
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-slate-800 bg-slate-950 transition-[width,transform] duration-200 ease-out lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-zinc-900 bg-[#111111] transition-[width,transform] duration-200 ease-out lg:translate-x-0 ${
         movilAbierto ? 'translate-x-0' : '-translate-x-full'
       } ${
         colapsado
@@ -41,17 +41,17 @@ export function Sidebar({
           : 'lg:w-[var(--sidebar-width)]'
       }`}
     >
-      {/* Marca APEX GP Premium y control para colapsar: logo dorado sobre
-          fondo oscuro profundo con borde inferior sutil. */}
+      {/* Marca y control para colapsar: logo blanco sobre fondo gris muy
+          oscuro con borde inferior gris. */}
       <div
-        className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-slate-800 px-3 ${
+        className={`flex h-14 shrink-0 items-center gap-2.5 border-b border-zinc-900 px-3 ${
           colapsado ? 'lg:justify-center lg:px-0' : ''
         }`}
       >
         <Logo
           tamano={26}
           mostrarTexto={false}
-          className="shrink-0 [&_svg]:text-amber-400 drop-shadow-[0_0_8px_rgba(245,158,11,0.4)]"
+          className="shrink-0 [&_svg]:text-white"
         />
         <span
           className={`min-w-0 flex-1 truncate text-[12px] font-black tracking-[0.12em] text-white ${
@@ -66,7 +66,7 @@ export function Sidebar({
           onClick={onAlternar}
           aria-label={colapsado ? 'Expandir menú' : 'Colapsar menú'}
           title={colapsado ? 'Expandir menú' : 'Colapsar menú'}
-          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-panel text-slate-400 transition hover:bg-slate-800 hover:text-white lg:flex"
+          className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-panel text-zinc-500 transition hover:bg-zinc-800 hover:text-white lg:flex"
         >
           <PanelLeft className="h-4 w-4" />
         </button>
@@ -75,14 +75,14 @@ export function Sidebar({
           type="button"
           onClick={onCerrarMovil}
           aria-label="Cerrar menú"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-panel text-slate-400 transition hover:bg-slate-800 hover:text-white lg:hidden"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-panel text-zinc-500 transition hover:bg-zinc-800 hover:text-white lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <p
-        className={`px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase ${
+        className={`px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.18em] text-zinc-500 uppercase ${
           colapsado ? 'lg:hidden' : ''
         }`}
       >
@@ -102,12 +102,12 @@ export function Sidebar({
               onClick={onCerrarMovil}
               title={etiqueta}
               className={({ isActive }) =>
-                `group flex min-h-11 items-center gap-2.5 rounded-l-none rounded-r-panel border-l-2 px-3 py-2 text-sm font-medium no-underline transition-colors duration-150 xl:min-h-9 ${
+                `group flex min-h-11 items-center gap-2.5 rounded-panel px-3 py-2 text-sm font-medium no-underline transition-colors duration-150 xl:min-h-9 ${
                   colapsado ? 'lg:justify-center lg:px-0' : ''
                 } ${
                   isActive
-                    ? 'border-amber-500 bg-slate-800 text-white'
-                    : 'border-transparent text-slate-300 hover:border-amber-500 hover:bg-slate-800/50 hover:text-white'
+                    ? 'bg-zinc-800 text-white'
+                    : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-white'
                 }`
               }
             >
@@ -116,8 +116,8 @@ export function Sidebar({
                   <Icono
                     className={`h-4 w-4 shrink-0 transition-colors ${
                       isActive
-                        ? 'text-amber-400'
-                        : 'text-slate-500 group-hover:text-amber-300'
+                        ? 'text-white'
+                        : 'text-zinc-500 group-hover:text-zinc-300'
                     }`}
                   />
                   <span
@@ -134,20 +134,20 @@ export function Sidebar({
         </div>
       </nav>
 
-      <div className="mt-auto shrink-0 border-t border-slate-800 p-2">
+      <div className="mt-auto shrink-0 border-t border-zinc-900 p-2">
         <div
           className={`flex items-center gap-2.5 rounded-panel px-1.5 py-2 ${
             colapsado ? 'lg:justify-center' : ''
           }`}
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-400 text-[10px] font-bold text-slate-950">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-800 text-[10px] font-bold text-zinc-200">
             {iniciales || 'AP'}
           </span>
           <div className={`min-w-0 flex-1 ${colapsado ? 'lg:hidden' : ''}`}>
             <p className="truncate text-sm font-semibold text-white">
               {nombre}
             </p>
-            <p className="truncate text-xs text-slate-400">
+            <p className="truncate text-xs text-zinc-500">
               {etiquetaRol(usuario?.rol)}
             </p>
           </div>
@@ -156,7 +156,7 @@ export function Sidebar({
             onClick={onSalir}
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
-            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-panel text-slate-400 transition hover:bg-slate-800 hover:text-white ${
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-panel text-zinc-500 transition hover:bg-zinc-800 hover:text-white ${
               colapsado ? 'lg:hidden' : ''
             }`}
           >

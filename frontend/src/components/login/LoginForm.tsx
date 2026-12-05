@@ -137,18 +137,18 @@ export function LoginForm() {
       <div>
         <label
           htmlFor="correo"
-          className="mb-2 block text-sm font-medium text-slate-300"
+          className="mb-2 block text-sm font-medium text-zinc-300"
         >
           Correo electrónico
         </label>
         <div
-          className={`flex min-h-[52px] items-center rounded-panel border bg-slate-900 transition focus-within:border-amber-500/80 focus-within:ring-2 focus-within:ring-amber-500/20 ${
-            errores.correo ? 'border-negative/50' : 'border-slate-700'
+          className={`flex min-h-[52px] items-center rounded-panel border bg-[#111111] transition focus-within:border-zinc-500 focus-within:ring-2 focus-within:ring-zinc-800 ${
+            errores.correo ? 'border-negative/50' : 'border-zinc-800'
           }`}
         >
           <Mail
             aria-hidden="true"
-            className="ml-3.5 h-4 w-4 shrink-0 text-slate-500"
+            className="ml-3.5 h-4 w-4 shrink-0 text-zinc-500"
             strokeWidth={1.7}
           />
           <input
@@ -164,7 +164,7 @@ export function LoginForm() {
             aria-label="Correo electrónico"
             aria-invalid={Boolean(errores.correo)}
             aria-describedby={errores.correo ? 'correo-error' : undefined}
-            className="h-[52px] min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-100 outline-none placeholder:text-slate-500 disabled:opacity-60"
+            className="h-[52px] min-w-0 flex-1 bg-transparent px-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 disabled:opacity-60"
           />
         </div>
         {errores.correo ? (
@@ -181,13 +181,13 @@ export function LoginForm() {
         disabled={cargando || bloqueado}
       />
 
-      <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-slate-300">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm text-zinc-300">
         <input
           type="checkbox"
           checked={mantenerSesion}
           onChange={(event) => setMantenerSesion(event.target.checked)}
           disabled={cargando || bloqueado}
-          className="h-4 w-4 shrink-0 accent-amber-500"
+          className="h-4 w-4 shrink-0 accent-white"
         />
         Mantener sesión iniciada en este equipo
       </label>
@@ -211,7 +211,7 @@ export function LoginForm() {
         type="submit"
         disabled={cargando || bloqueado}
         aria-busy={cargando}
-        className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-panel bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-3 text-[15px] font-bold text-slate-950 transition duration-200 hover:shadow-[0_0_20px_rgba(245,158,11,0.45)] hover:brightness-110 active:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-55"
+        className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-panel bg-white px-4 py-3 text-[15px] font-semibold text-black transition hover:bg-zinc-200 active:bg-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-400 disabled:cursor-not-allowed disabled:opacity-55"
       >
         {cargando ? (
           <>
@@ -231,7 +231,7 @@ export function LoginForm() {
               'Pide a tu administrador que restablezca tu contraseña.',
             )
           }
-          className="min-h-11 px-2 text-[13px] text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-amber-300"
+          className="min-h-11 px-2 text-[13px] text-zinc-400 underline decoration-zinc-700 underline-offset-4 transition hover:text-white"
         >
           ¿Olvidaste tu contraseña?
         </button>

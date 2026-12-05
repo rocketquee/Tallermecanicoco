@@ -67,25 +67,25 @@ const ETAPAS_VISIBLES: ReadonlyArray<EstadoOrden> = [
 ]
 
 const COLOR_ETAPA: Record<EstadoOrden, string> = {
-  Recibido: 'bg-slate-400',
-  Diagnostico: 'bg-slate-600',
-  Reparacion: 'bg-amber-500',
-  Listo: 'bg-positive',
-  Entregado: 'bg-slate-700',
-  Cancelado: 'bg-negative',
+  Recibido: 'bg-yellow-500',
+  Diagnostico: 'bg-orange-500',
+  Reparacion: 'bg-purple-500',
+  Listo: 'bg-green-500',
+  Entregado: 'bg-zinc-600',
+  Cancelado: 'bg-red-500',
 }
 
-/** Paleta sobria de las gráficas (APEX GP Premium): grises + dorado. */
+/** Paleta neón de las gráficas (Dark Tech Dashboard) sobre fondo negro. */
 const COLOR_ETAPA_HEX: Record<EstadoOrden, string> = {
-  Recibido: '#94a3b8',
-  Diagnostico: '#64748b',
-  Reparacion: '#f59e0b',
-  Listo: '#10b981',
-  Entregado: '#525252',
-  Cancelado: '#b91c1c',
+  Recibido: '#eab308',
+  Diagnostico: '#f97316',
+  Reparacion: '#a855f7',
+  Listo: '#22c55e',
+  Entregado: '#52525b',
+  Cancelado: '#ef4444',
 }
 
-const COLOR_LINEA = '#f59e0b'
+const COLOR_LINEA = '#eab308'
 
 /** Tooltip de recharts con los colores del tema oscuro. */
 const ESTILO_TOOLTIP = {
@@ -108,31 +108,30 @@ interface Indicador {
 }
 
 /**
- * Estilos de estado para las tarjetas KPI (APEX GP Premium): borde gris
- * oscuro con sombra suave. Solo el icono y el número pueden llevar un
- * toque de color (gris claro o dorado sutil en las alertas).
+ * Tarjetas KPI (Dark Tech Dashboard): fondo oscuro, borde gris sutil,
+ * número grande en blanco e icono en gris claro. Sin colores de acento.
  */
 const TONO_KPI: Record<
   NonNullable<Indicador['tono']>,
   { borde: string; acento: string; icono: string; valor: string }
 > = {
   positivo: {
-    borde: 'border-slate-800 hover:border-slate-700',
-    acento: 'bg-slate-600',
-    icono: 'border-slate-700 bg-white/[0.03] text-slate-300',
-    valor: 'text-foreground',
+    borde: 'border-zinc-800 hover:border-zinc-700',
+    acento: 'bg-zinc-700',
+    icono: 'border-zinc-800 bg-black/40 text-zinc-300',
+    valor: 'text-white',
   },
   alerta: {
-    borde: 'border-slate-800 hover:border-slate-700',
-    acento: 'bg-amber-500/80',
-    icono: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
-    valor: 'text-amber-300',
+    borde: 'border-zinc-800 hover:border-zinc-700',
+    acento: 'bg-zinc-700',
+    icono: 'border-zinc-800 bg-black/40 text-zinc-300',
+    valor: 'text-white',
   },
   critico: {
-    borde: 'border-slate-800 hover:border-slate-700',
-    acento: 'bg-slate-600',
-    icono: 'border-slate-700 bg-white/[0.03] text-slate-300',
-    valor: 'text-foreground',
+    borde: 'border-zinc-800 hover:border-zinc-700',
+    acento: 'bg-zinc-700',
+    icono: 'border-zinc-800 bg-black/40 text-zinc-300',
+    valor: 'text-white',
   },
 }
 
@@ -424,7 +423,7 @@ export function Dashboard() {
             {Array.from({ length: 4 }, (_, indice) => (
               <div
                 key={indice}
-                className="flex animate-pulse flex-col gap-3 rounded-panel border border-line bg-panel px-4 py-5 shadow-[0_14px_30px_-22px_rgba(0,0,0,0.8)]"
+                className="flex animate-pulse flex-col gap-3 rounded-panel border border-zinc-800 bg-[#1a1a1a] px-4 py-5 shadow-[0_14px_30px_-22px_rgba(0,0,0,0.8)]"
               >
                 <div className="h-9 w-9 rounded-[10px] bg-white/[0.06]" />
                 <div className="h-3 w-24 rounded bg-white/[0.06]" />
@@ -443,8 +442,8 @@ export function Dashboard() {
               return (
                 <div
                   key={id}
-                  className={`relative flex min-w-0 flex-col overflow-hidden rounded-panel border bg-panel px-4 py-4 shadow-[0_14px_30px_-22px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_22px_44px_-24px_rgba(0,0,0,0.9)] ${
-                    estilos ? estilos.borde : 'border-line hover:border-line-strong'
+                  className={`relative flex min-w-0 flex-col overflow-hidden rounded-panel border border-zinc-800 bg-[#1a1a1a] px-4 py-4 shadow-[0_14px_30px_-22px_rgba(0,0,0,0.8)] transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-700 hover:shadow-[0_22px_44px_-24px_rgba(0,0,0,0.9)] ${
+                    estilos ? estilos.borde : ''
                   }`}
                 >
                   {estilos ? (
@@ -454,25 +453,25 @@ export function Dashboard() {
                     />
                   ) : null}
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[11px] font-medium tracking-wide text-muted">
+                    <p className="truncate text-[11px] font-medium tracking-wide text-zinc-400">
                       {etiqueta}
                     </p>
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border ${
-                        estilos ? estilos.icono : 'border-line bg-white/[0.03] text-muted'
+                        estilos ? estilos.icono : 'border-zinc-800 bg-black/40 text-zinc-400'
                       }`}
                     >
                       <Icono className="h-5 w-5" strokeWidth={1.7} />
                     </span>
                   </div>
                   <p
-                    className={`mt-3 text-[26px] leading-none font-bold tracking-tight tabular-nums ${
-                      estilos ? estilos.valor : 'text-foreground'
+                    className={`mt-3 text-[26px] leading-none font-bold tracking-tight text-white tabular-nums ${
+                      estilos ? estilos.valor : ''
                     }`}
                   >
                     {valor}
                   </p>
-                  <p className="mt-2 truncate text-[10.5px] text-faint">{detalle}</p>
+                  <p className="mt-2 truncate text-[10.5px] text-zinc-500">{detalle}</p>
                 </div>
               )
             })}
@@ -483,7 +482,7 @@ export function Dashboard() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/ordenes/nuevo"
-              className="inline-flex items-center justify-center gap-2 rounded-panel bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+              className="inline-flex items-center justify-center gap-2 rounded-panel bg-white px-3 py-2 text-xs font-semibold text-black transition hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-400"
             >
               <Plus className="h-3.5 w-3.5" />
               Nueva orden
@@ -525,7 +524,7 @@ export function Dashboard() {
                   >
                     <defs>
                       <linearGradient id="degradadoOrdenesMes" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={COLOR_LINEA} stopOpacity={0.22} />
+                        <stop offset="0%" stopColor={COLOR_LINEA} stopOpacity={0.2} />
                         <stop offset="100%" stopColor={COLOR_LINEA} stopOpacity={0} />
                       </linearGradient>
                     </defs>
@@ -703,7 +702,7 @@ export function Dashboard() {
                       className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
                         alerta.tono === 'alerta'
                           ? 'border-negative/30 bg-negative/10 text-negative'
-                          : 'border-amber-400/30 bg-amber-400/10 text-amber-300'
+                          : 'border-zinc-700 bg-zinc-800 text-zinc-300'
                       }`}>
                     {alerta.tono === 'alerta' ? (
                       <AlertTriangle className="h-3 w-3" />
@@ -773,7 +772,7 @@ export function Dashboard() {
                       <td className="px-4 py-3.5 sm:px-5">
                         <Link
                           to={`/ordenes/${orden.id}`}
-                          className="font-semibold text-amber-300 tabular-nums transition-colors hover:text-amber-200 hover:underline"
+                          className="font-semibold text-zinc-200 tabular-nums transition-colors hover:text-white hover:underline"
                         >
                           ORD-{String(orden.id).padStart(4, '0')}
                         </Link>
