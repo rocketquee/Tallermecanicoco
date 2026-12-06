@@ -48,6 +48,9 @@ export function Facturacion() {
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [advertencia, setAdvertencia] = useState<string | null>(null)
+  // Error de validación del formulario (orden + checkbox DEMO): se muestra solo
+  // mientras falte alguno de los dos y desaparece en cuanto ambos están listos.
+  const [errorSeleccion, setErrorSeleccion] = useState<string | null>(null)
 
   // Orden precargada al llegar desde "Cerrar orden y facturar" (DetalleOrden):
   // viaja en location.state.ordenId y también en ?orden_id= como respaldo.
@@ -116,6 +119,14 @@ export function Facturacion() {
   const saldo = Number(ordenSeleccionada?.saldo ?? 0)
   const autorizada = autorizadas.has(Number(ordenId))
 
+  // La alerta de "selecciona orden + confirma DEMO" solo vive mientras falte
+  // la orden o el checkbox; si ambos están listos, desaparece.
+  useEffect(() => {
+    if (ordenSeleccionada && aceptaDemo) {
+      setErrorSeleccion(null)
+    }
+  }, [ordenSeleccionada, aceptaDemo])
+
   async function autorizarSaldo() {
     if (!ordenSeleccionada || motivoSaldo.trim().length < 3) {
       setError('Escribe el motivo para autorizar la entrega con saldo.')
@@ -137,11 +148,12 @@ export function Facturacion() {
   async function generar(evento: FormEvent) {
     evento.preventDefault()
     if (!ordenSeleccionada || !aceptaDemo) {
-      setError('Selecciona una orden y confirma que el documento es ficticio DEMO.')
+      setErrorSeleccion('Selecciona una orden y confirma que el documento es ficticio DEMO.')
       return
     }
     setProcesando(true)
     setError(null)
+    setErrorSeleccion(null)
     setAviso(null)
     try {
       const factura = await facturarOrden(ordenSeleccionada.orden_id, {
@@ -188,6 +200,7 @@ export function Facturacion() {
 
       {aviso && <div role="status" className="flex items-start gap-2 rounded-panel border border-positive/30 bg-positive/10 p-3 text-[12px] text-positive"><CheckCircle2 className="h-4 w-4" />{aviso}</div>}
       {advertencia && <div role="alert" className="flex items-start gap-2 rounded-panel border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-[12px] leading-5 text-amber-100"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{advertencia}</div>}
+      {errorSeleccion && <div role="alert" className="rounded-panel border border-negative/30 bg-negative/10 p-3 text-[12px] text-negative">{errorSeleccion}</div>}
       {error && <div role="alert" className="rounded-panel border border-negative/30 bg-negative/10 p-3 text-[12px] text-negative">{error}</div>}
 
       <Panel>
@@ -195,7 +208,7 @@ export function Facturacion() {
         <form onSubmit={generar} className="grid gap-4 px-5 py-5 md:grid-cols-2 lg:grid-cols-4">
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-[11px] font-medium text-muted">Orden lista *</span>
-            <select value={ordenId} onChange={(evento) => { setOrdenId(evento.target.value); setAdvertencia(null) }} required className="w-full rounded-panel border border-line bg-white/[0.02] px-3 py-2.5 text-[13px] text-foreground">
+            <select value={ordenId} onChange={(evento) => { setOrdenId(evento.target.value); setAdvertencia(null); setErrorSeleccion(null) }} required className="w-full rounded-panel border border-line bg-white/[0.02] px-3 py-2.5 text-[13px] text-foreground">
               <option value="">Selecciona una orden</option>
               {ordenes.map((orden) => <option key={orden.orden_id} value={orden.orden_id}>ORD-{String(orden.orden_id).padStart(4, '0')} · {orden.cliente_nombre} · Saldo {formatearMoneda(Number(orden.saldo))}</option>)}
             </select>
@@ -221,6 +234,8 @@ export function Facturacion() {
             <input type="checkbox" checked={aceptaDemo} onChange={(evento) => setAceptaDemo(evento.target.checked)} className="h-4 w-4" />
             Confirmo que el documento es ficticio DEMO y no tiene validez fiscal.
           </label>
+          {/* Se habilita cuando hay orden seleccionada y el checkbox DEMO está
+              marcado (salvo que haya saldo pendiente sin autorización). */}
           <div className="flex items-end justify-end"><Boton type="submit" disabled={procesando || !ordenSeleccionada || (saldo > 0 && !autorizada)}><FileText className="h-4 w-4" />{procesando ? 'Generando…' : 'Generar DEMO y entregar'}</Boton></div>
         </form>
       </Panel>
