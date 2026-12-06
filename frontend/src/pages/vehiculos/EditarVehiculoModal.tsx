@@ -5,6 +5,7 @@ import {
   Car,
   LoaderCircle,
   Save,
+  ShieldCheck,
   X,
   ChevronDown,
   ChevronUp,
@@ -18,8 +19,12 @@ import { CampoSelect } from '../../components/formularios/CampoSelect'
 import { CampoTexto } from '../../components/formularios/CampoTexto'
 import { CampoAreaTexto } from '../../components/formularios/CampoAreaTexto'
 import { mensajeDeError } from '../../services/errores'
+import api from '../../services/api'
+import { actualizarPoliza, crearPoliza } from '../../services/polizas'
 import { actualizarVehiculo, listarMarcas, listarModelos, type VehiculoUpdatePayload, type CatalogoMarca, type CatalogoModelo } from '../../services/vehiculos'
+import { diasEntre, estadoPoliza, formatearFechaCorta } from '../../lib/formato'
 import type { Cliente } from '../../types/clientes'
+import type { Poliza } from '../../types/polizas'
 import type { Vehiculo } from '../../types/vehiculos'
 
 const ANIO_ACTUAL = new Date().getFullYear()
@@ -29,12 +34,14 @@ type SeccionFicha =
   | 'motor-transmision'
   | 'interior-extras'
   | 'notas-tecnicas'
+  | 'poliza'
 
 interface SeccionEstado {
   identificacion: boolean
   'motor-transmision': boolean
   'interior-extras': boolean
   'notas-tecnicas': boolean
+  poliza: boolean
 }
 
 const SECCIONES: { id: SeccionFicha; titulo: string; icono: React.ReactNode; descripcion: string }[] = [
@@ -61,6 +68,12 @@ const SECCIONES: { id: SeccionFicha; titulo: string; icono: React.ReactNode; des
     titulo: 'Notas técnicas',
     icono: <FileText className="h-4 w-4" />,
     descripcion: 'Observaciones adicionales para el taller',
+  },
+  {
+    id: 'poliza',
+    titulo: 'Póliza de seguro',
+    icono: <ShieldCheck className="h-4 w-4" />,
+    descripcion: 'Aseguradora, número, vigencia y cobertura (VEH-04)',
   },
 ]
 
@@ -121,6 +134,16 @@ export function EditarVehiculoModal({
   )
   const [valor, setValor] = useState(vehiculo.valor_aproximado ?? '')
 
+  // Póliza de seguro (VEH-04): se edita la póliza activa vigente; si no hay,
+  // se crea una nueva al guardar (el historial se conserva).
+  const [polizas, setPolizas] = useState<Poliza[]>([])
+  const [aseguradora, setAseguradora] = useState('')
+  const [numeroPoliza, setNumeroPoliza] = useState('')
+  const [vigenciaInicio, setVigenciaInicio] = useState('')
+  const [vigenciaFin, setVigenciaFin] = useState('')
+  const [cobertura, setCobertura] = useState('')
+  const [cargandoPolizas, setCargandoPolizas] = useState(false)
+
   // Catálogo
   const [marcas, setMarcas] = useState<CatalogoMarca[]>([])
   const [cargandoMarcas, setCargandoMarcas] = useState(false)
@@ -134,6 +157,7 @@ export function EditarVehiculoModal({
     'motor-transmision': false,
     'interior-extras': false,
     'notas-tecnicas': false,
+    poliza: true,
   })
 
   const [guardando, setGuardando] = useState(false)
@@ -150,6 +174,36 @@ export function EditarVehiculoModal({
       .catch(() => setMarcas([]))
       .finally(() => setCargandoMarcas(false))
   }, [])
+
+  // Cargar pólizas del vehículo al abrir y precargar la vigente
+  useEffect(() => {
+    setCargandoPolizas(true)
+    api
+      .get<Poliza[]>(`/vehiculos/${vehiculo.id}/polizas`)
+      .then(({ data: datos }) => {
+        setPolizas(datos)
+        const activa = datos.find((p) => p.activo) ?? datos[0] ?? null
+        if (activa) {
+          setAseguradora(activa.aseguradora)
+          setNumeroPoliza(activa.numero_poliza)
+          setVigenciaInicio(activa.vigencia_inicio)
+          setVigenciaFin(activa.vigencia_fin)
+          setCobertura(activa.cobertura ?? '')
+        }
+      })
+      .catch(() => setPolizas([]))
+      .finally(() => setCargandoPolizas(false))
+  }, [vehiculo.id])
+
+  // Póliza vigente para el badge de vencimiento (alerta a 30 días, VEH-05)
+  const hoyIso = new Date().toISOString().slice(0, 10)
+  const polizaPrincipal = polizas.find((p) => p.activo) ?? polizas[0] ?? null
+  const estadoPolizaActual = polizaPrincipal
+    ? estadoPoliza(polizaPrincipal.vigencia_fin, hoyIso)
+    : null
+  const diasRestantes = polizaPrincipal
+    ? diasEntre(hoyIso, polizaPrincipal.vigencia_fin)
+    : null
 
   // Marca seleccionada por ID
   const marcaId = marcas.find((m) => m.nombre.toLowerCase() === marca.toLowerCase())?.id ?? null
@@ -266,6 +320,18 @@ export function EditarVehiculoModal({
       if (ult > km) return 'Último servicio km no puede ser mayor que kilometraje de entrada.'
     }
 
+    // Póliza de seguro: si se captura cualquier dato, todos los obligatorios
+    // deben venir completos y la vigencia fin no puede ser anterior al inicio.
+    const hayDatosPoliza = [aseguradora, numeroPoliza, vigenciaInicio, vigenciaFin, cobertura]
+      .some((v) => String(v).trim() !== '')
+    if (hayDatosPoliza) {
+      if (!String(aseguradora).trim()) return 'La aseguradora es obligatoria para registrar la póliza.'
+      if (!String(numeroPoliza).trim()) return 'El número de póliza es obligatorio.'
+      if (!vigenciaInicio) return 'La fecha de inicio de vigencia es obligatoria.'
+      if (!vigenciaFin) return 'La fecha de fin de vigencia es obligatoria.'
+      if (vigenciaFin < vigenciaInicio) return 'La vigencia fin no puede ser anterior a la de inicio.'
+    }
+
     return null
   }
 
@@ -311,6 +377,27 @@ export function EditarVehiculoModal({
       }
 
       const actualizado = await actualizarVehiculo(vehiculo.id, payload)
+
+      // Guardar la póliza de seguro (VEH-04): actualiza la activa o crea una
+      // nueva si el vehículo aún no tiene.
+      const hayDatosPoliza = [aseguradora, numeroPoliza, vigenciaInicio, vigenciaFin, cobertura]
+        .some((v) => String(v).trim() !== '')
+      if (hayDatosPoliza) {
+        const polizaPayload = {
+          aseguradora: s(aseguradora),
+          numero_poliza: s(numeroPoliza),
+          vigencia_inicio: vigenciaInicio,
+          vigencia_fin: vigenciaFin,
+          cobertura: s(cobertura) || null,
+        }
+        const activa = polizas.find((p) => p.activo) ?? null
+        if (activa) {
+          await actualizarPoliza(activa.id, polizaPayload)
+        } else {
+          await crearPoliza({ vehiculo_id: vehiculo.id, ...polizaPayload })
+        }
+      }
+
       onGuardado(`Vehículo ${actualizado.placas} actualizado correctamente.`)
     } catch (fallo) {
       setError(mensajeDeError(fallo, 'No se pudo actualizar el vehículo.'))
@@ -548,6 +635,18 @@ const marcasFiltradas = marcas.filter((m) =>
                       <p className="text-[13px] font-medium text-foreground">{sec.titulo}</p>
                       <p className="text-[10px] text-faint">{sec.descripcion}</p>
                     </div>
+                    {sec.id === 'poliza' && estadoPolizaActual === 'Por vencer' && diasRestantes !== null && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                        <AlertTriangle className="h-3 w-3" />
+                        Vence en {diasRestantes} días
+                      </span>
+                    )}
+                    {sec.id === 'poliza' && estadoPolizaActual === 'Vencida' && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-negative/40 bg-negative/10 px-2 py-0.5 text-[10px] font-semibold text-negative">
+                        <AlertTriangle className="h-3 w-3" />
+                        Póliza vencida
+                      </span>
+                    )}
                   </div>
                   {seccionesAbiertas[sec.id] ? (
                     <ChevronUp className="h-5 w-5 text-faint" />
@@ -721,6 +820,81 @@ const marcasFiltradas = marcas.filter((m) =>
                           disabled={guardando}
                         />
                       </div>
+                    )}
+
+                    {/* Póliza de seguro (VEH-04) */}
+                    {sec.id === 'poliza' && (
+                      <>
+                        {cargandoPolizas && (
+                          <p className="flex items-center gap-2 text-[11px] text-faint sm:col-span-2">
+                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                            Cargando póliza del vehículo…
+                          </p>
+                        )}
+                        {polizaPrincipal && (
+                          <p className="text-[11px] leading-5 text-faint sm:col-span-2">
+                            Póliza registrada: {polizaPrincipal.aseguradora} ·{' '}
+                            {polizaPrincipal.numero_poliza} · vigente hasta{' '}
+                            {formatearFechaCorta(polizaPrincipal.vigencia_fin)}
+                            {estadoPolizaActual === 'Por vencer' && diasRestantes !== null && (
+                              <span className="ml-1 font-semibold text-amber-300">
+                                (vence en {diasRestantes} días)
+                              </span>
+                            )}
+                            {estadoPolizaActual === 'Vencida' && (
+                              <span className="ml-1 font-semibold text-negative">(vencida)</span>
+                            )}
+                            . Al guardar se actualiza esta póliza; si el vehículo no
+                            tiene ninguna, se registra una nueva.
+                          </p>
+                        )}
+                        <CampoTexto
+                          id="editar-vehiculo-aseguradora"
+                          etiqueta="Aseguradora"
+                          value={aseguradora}
+                          onChange={(e) => setAseguradora(e.target.value)}
+                          placeholder="Ej. Qualitas, AXA, GNP"
+                          maxLength={100}
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-numero-poliza"
+                          etiqueta="Número de póliza"
+                          value={numeroPoliza}
+                          onChange={(e) => setNumeroPoliza(e.target.value)}
+                          placeholder="Ej. POL-12345"
+                          maxLength={50}
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-vigencia-inicio"
+                          etiqueta="Vigencia inicio"
+                          type="date"
+                          value={vigenciaInicio}
+                          onChange={(e) => setVigenciaInicio(e.target.value)}
+                          disabled={guardando}
+                        />
+                        <CampoTexto
+                          id="editar-vehiculo-vigencia-fin"
+                          etiqueta="Vigencia fin"
+                          type="date"
+                          value={vigenciaFin}
+                          onChange={(e) => setVigenciaFin(e.target.value)}
+                          disabled={guardando}
+                        />
+                        <div className="sm:col-span-2">
+                          <CampoAreaTexto
+                            id="editar-vehiculo-cobertura"
+                            etiqueta="Cobertura"
+                            value={cobertura}
+                            onChange={(e) => setCobertura(e.target.value)}
+                            placeholder="Ej. Daños materiales, robo total, responsabilidad civil, grúa…"
+                            rows={3}
+                            maxLength={2000}
+                            disabled={guardando}
+                          />
+                        </div>
+                      </>
                     )}
                   </div>
                 )}

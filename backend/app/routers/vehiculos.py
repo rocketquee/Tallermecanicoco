@@ -35,7 +35,8 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.core.privacidad import ROL_MECANICO, vehiculo_mecanico_editable, vehiculo_visible
-from app.models import CatalogoModelo, Cliente, Mecanico, OrdenMecanico, OrdenServicio, Vehiculo
+from app.models import CatalogoModelo, Cliente, Mecanico, OrdenMecanico, OrdenServicio, PolizaSeguro, Vehiculo
+from app.schemas.polizas import PolizaOut
 from app.schemas.vehiculos import VehiculoCreate, VehiculoMecanicoUpdate, VehiculoOut, VehiculoUpdate
 
 router = APIRouter(
@@ -219,6 +220,44 @@ def obtener_vehiculo(
 ) -> VehiculoOut:
     vehiculo = _vehiculo_con_relaciones(db, vehiculo_id)
     return vehiculo_visible(vehiculo, usuario)
+
+
+@router.get(
+    "/{vehiculo_id}/polizas",
+    response_model=list[PolizaOut],
+    summary="Pólizas de seguro de un vehículo",
+    description=(
+        "Historial de pólizas del vehículo (VEH-04) ordenado por "
+        "`vigencia_fin` descendente; la vigente alimenta la alerta de "
+        "vencimiento a 30 días (VEH-05). Cualquier usuario autenticado "
+        "puede consultarlas; solo Administrador y Recepcion las modifican "
+        "(via /polizas)."
+    ),
+)
+def listar_polizas_de_vehiculo(
+    vehiculo_id: int, db: Session = Depends(get_db)
+) -> list[PolizaOut]:
+    vehiculo = _vehiculo_o_404(db, vehiculo_id)
+    polizas = db.scalars(
+        select(PolizaSeguro)
+        .where(PolizaSeguro.vehiculo_id == vehiculo.id)
+        .order_by(PolizaSeguro.vigencia_fin.desc(), PolizaSeguro.id.desc())
+    ).all()
+    return [
+        PolizaOut(
+            id=p.id,
+            vehiculo_id=p.vehiculo_id,
+            vehiculo_placas=vehiculo.placas,
+            aseguradora=p.aseguradora,
+            numero_poliza=p.numero_poliza,
+            vigencia_inicio=p.vigencia_inicio,
+            vigencia_fin=p.vigencia_fin,
+            cobertura=p.cobertura,
+            activo=p.activo,
+            created_at=p.created_at,
+        )
+        for p in polizas
+    ]
 
 
 @router.post(

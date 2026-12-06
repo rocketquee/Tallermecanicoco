@@ -60,6 +60,7 @@ from app.schemas.ordenes import (
     OrdenOut,
     OrdenUpdateIn,
 )
+from app.services.finanzas import saldo_de_orden
 
 router = APIRouter(
     prefix="/ordenes",
@@ -69,13 +70,14 @@ router = APIRouter(
 
 _TABLA = "ordenes_servicio"
 
-# Flujo lineal del taller (ORD-04). ``Listo``, ``Entregado`` y ``Cancelado``
-# ya no avanzan: el primero espera la entrega y los otros son estados finales.
+# Flujo lineal del taller (ORD-04). ``Listo`` avanza a ``Entregado`` solo para
+# el Administrador y con saldo cero o autorización de entrega con saldo;
+# ``Entregado`` y ``Cancelado`` son estados finales.
 _SIGUIENTE_ETAPA: dict[str, str | None] = {
     "Recibido": "Diagnostico",
     "Diagnostico": "Reparacion",
     "Reparacion": "Listo",
-    "Listo": None,
+    "Listo": "Entregado",
     "Entregado": None,
     "Cancelado": None,
 }
@@ -526,10 +528,13 @@ def crear_orden(
     summary="Avanzar etapa",
     description=(
         "Mueve la orden a la siguiente etapa del flujo "
-        "(Recibido -> Diagnostico -> Reparacion -> Listo) y recalcula los "
-        "totales con el detalle vigente (piezas + mano de obra + IVA). Solo "
-        "Administrador y Mecanico; el Mecanico solo puede avanzar sus propias "
-        "ordenes. Cada cambio queda en `historial_etapas` y en `bitacora` "
+        "(Recibido -> Diagnostico -> Reparacion -> Listo -> Entregado) y "
+        "recalcula los totales con el detalle vigente (piezas + mano de "
+        "obra + IVA). Solo Administrador y Mecanico; el Mecanico solo puede "
+        "avanzar sus propias ordenes y no puede entregar. El paso "
+        "Listo -> Entregado es exclusivo del Administrador y exige saldo "
+        "cero o una autorización vigente de entrega con saldo (FAC-02). "
+        "Cada cambio queda en `historial_etapas` y en `bitacora` "
         "(ORD-04, ORD-06)."
     ),
     dependencies=[Depends(requiere_roles("Administrador", "Mecanico"))],
@@ -570,6 +575,34 @@ def avanzar_etapa(
                 "y no tiene una siguiente"
             ),
         )
+
+    if etapa_nueva == "Entregado":
+        # El cierre de la orden (Listo -> Entregado) es exclusivo del
+        # Administrador y exige saldo cero o una autorización vigente de
+        # entrega con saldo, igual que al facturar (FAC-02).
+        if usuario.rol != "Administrador":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo el Administrador puede entregar la orden",
+            )
+        saldo = saldo_de_orden(db, orden)
+        if saldo.saldo > 0:
+            autorizacion = db.scalars(
+                select(Autorizacion).where(
+                    Autorizacion.orden_id == orden.id,
+                    Autorizacion.tipo == "Saldo_Pendiente",
+                    Autorizacion.aprobado.is_(True),
+                    Autorizacion.activo.is_(True),
+                )
+            ).first()
+            if autorizacion is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"La orden tiene saldo pendiente de {saldo.saldo} MXN. "
+                        "Autoriza primero la entrega con saldo."
+                    ),
+                )
 
     orden.estado = etapa_nueva
     db.add(

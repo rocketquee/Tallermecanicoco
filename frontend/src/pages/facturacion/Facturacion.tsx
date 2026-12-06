@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Download, FileText, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Boton } from '../../components/ui/Boton'
 import { CampoTexto } from '../../components/formularios/CampoTexto'
@@ -8,6 +9,7 @@ import { EstadoTabla } from '../../components/ui/EstadoTabla'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { formatearMoneda } from '../../lib/formato'
 import { mensajeDeError } from '../../services/errores'
+import { obtenerOrden } from '../../services/ordenes'
 import { listarCobranza } from '../../services/pagos'
 import {
   autorizarEntregaSaldo,
@@ -28,6 +30,8 @@ const ESTILOS_ESTADO = {
 }
 
 export function Facturacion() {
+  const location = useLocation()
+  const [busqueda] = useSearchParams()
   const [facturas, setFacturas] = useState<Factura[]>([])
   const [ordenes, setOrdenes] = useState<CobranzaFila[]>([])
   const [ordenId, setOrdenId] = useState('')
@@ -43,6 +47,19 @@ export function Facturacion() {
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [advertencia, setAdvertencia] = useState<string | null>(null)
+
+  // Orden precargada al llegar desde "Cerrar orden y facturar" (DetalleOrden):
+  // viaja en location.state.ordenId y también en ?orden_id= como respaldo.
+  const estadoNav = location.state as { ordenId?: unknown } | null
+  const deEstado =
+    typeof estadoNav?.ordenId === 'number' && Number.isInteger(estadoNav.ordenId)
+      ? estadoNav.ordenId
+      : null
+  const deQuery = Number(busqueda.get('orden_id'))
+  const ordenIdPrecargada =
+    deEstado ?? (Number.isInteger(deQuery) && deQuery > 0 ? deQuery : null)
+  const precargaAplicada = useRef(false)
 
   const cargarTodo = useCallback(async () => {
     setCargando(true)
@@ -62,6 +79,38 @@ export function Facturacion() {
   }, [])
 
   useEffect(() => { void cargarTodo() }, [cargarTodo])
+
+  // Precarga de la orden que llega desde "Cerrar orden y facturar": si está en
+  // la lista de órdenes Listo se selecciona automáticamente; si ya no está
+  // (el backend la pasó a Entregado) se avisa con un mensaje de advertencia.
+  useEffect(() => {
+    if (precargaAplicada.current || ordenIdPrecargada === null || cargando) {
+      return
+    }
+    precargaAplicada.current = true
+    const encontrada = ordenes.find((orden) => orden.orden_id === ordenIdPrecargada)
+    const etiqueta = `ORD-${String(ordenIdPrecargada).padStart(4, '0')}`
+    if (encontrada) {
+      setOrdenId(String(encontrada.orden_id))
+      setAviso(`Orden ${etiqueta} precargada desde el cierre de orden. Revisa los datos y genera el comprobante.`)
+      return
+    }
+    obtenerOrden(ordenIdPrecargada)
+      .then((detalle) => {
+        if (detalle.estado === 'Entregado') {
+          setAdvertencia(
+            `Esta orden (${etiqueta}) ya fue marcada como Entregada. Si necesitas facturarla, contacta al administrador.`,
+          )
+        } else {
+          setAdvertencia(
+            `La orden ${etiqueta} ya no está en estado Listo (estado actual: ${detalle.estado}).`,
+          )
+        }
+      })
+      .catch(() => {
+        setAdvertencia(`No se encontró la orden ${etiqueta} precargada.`)
+      })
+  }, [ordenIdPrecargada, ordenes, cargando])
 
   const ordenSeleccionada = ordenes.find((orden) => orden.orden_id === Number(ordenId))
   const saldo = Number(ordenSeleccionada?.saldo ?? 0)
@@ -138,6 +187,7 @@ export function Facturacion() {
       </div>
 
       {aviso && <div role="status" className="flex items-start gap-2 rounded-panel border border-positive/30 bg-positive/10 p-3 text-[12px] text-positive"><CheckCircle2 className="h-4 w-4" />{aviso}</div>}
+      {advertencia && <div role="alert" className="flex items-start gap-2 rounded-panel border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-[12px] leading-5 text-amber-100"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{advertencia}</div>}
       {error && <div role="alert" className="rounded-panel border border-negative/30 bg-negative/10 p-3 text-[12px] text-negative">{error}</div>}
 
       <Panel>
@@ -145,7 +195,7 @@ export function Facturacion() {
         <form onSubmit={generar} className="grid gap-4 px-5 py-5 md:grid-cols-2 lg:grid-cols-4">
           <label className="block md:col-span-2">
             <span className="mb-1.5 block text-[11px] font-medium text-muted">Orden lista *</span>
-            <select value={ordenId} onChange={(evento) => setOrdenId(evento.target.value)} required className="w-full rounded-panel border border-line bg-white/[0.02] px-3 py-2.5 text-[13px] text-foreground">
+            <select value={ordenId} onChange={(evento) => { setOrdenId(evento.target.value); setAdvertencia(null) }} required className="w-full rounded-panel border border-line bg-white/[0.02] px-3 py-2.5 text-[13px] text-foreground">
               <option value="">Selecciona una orden</option>
               {ordenes.map((orden) => <option key={orden.orden_id} value={orden.orden_id}>ORD-{String(orden.orden_id).padStart(4, '0')} · {orden.cliente_nombre} · Saldo {formatearMoneda(Number(orden.saldo))}</option>)}
             </select>

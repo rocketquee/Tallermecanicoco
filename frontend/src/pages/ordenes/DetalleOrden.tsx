@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -21,6 +21,7 @@ import {
   Phone,
   Printer,
   RefreshCw,
+  ShieldCheck,
   User,
   Wrench,
 } from 'lucide-react'
@@ -30,16 +31,19 @@ import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EtiquetaOrden } from '../../components/ui/EtiquetaOrden'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
-import { formatearFechaCorta, formatearMoneda } from '../../lib/formato'
+import { diasEntre, estadoPoliza, formatearFechaCorta, formatearMoneda } from '../../lib/formato'
 import { etapasSiguientes, etiquetaEtapa } from '../../lib/ordenes-taller'
 import { mensajeDeError } from '../../services/errores'
 import { avanzarEtapa, obtenerOrden } from '../../services/ordenes'
+import { obtenerSaldo } from '../../services/pagos'
+import api from '../../services/api'
 import { listarInspecciones, obtenerPlantilla } from '../../services/inspecciones'
 import { listarDanos } from '../../services/danos'
 import { listarTiempos, obtenerTiempoAbierto, detenerTiempo } from '../../services/tiempos'
 import { listarNotas } from '../../services/notas'
 import { listarHistorialOrden } from '../../services/auditoria'
-import type { ClienteOrden, OrdenDetalle, VehiculoOrden } from '../../types/ordenes'
+import type { ClienteOrden, EstadoOrden, OrdenDetalle, VehiculoOrden } from '../../types/ordenes'
+import type { Poliza } from '../../types/polizas'
 import type { Inspeccion, PlantillaPunto } from '../../types/inspecciones'
 import type { DanoVehiculo } from '../../types/danos'
 import type { TiempoTrabajo, TiempoAbierto } from '../../types/tiempos'
@@ -164,6 +168,93 @@ function TarjetaCliente({ cliente }: { cliente: ClienteOrden }) {
   )
 }
 
+/** Resumen de la póliza de seguro del vehículo (VEH-04) con alerta de vencimiento a 30 días (VEH-05). */
+function ResumenPoliza({ vehiculoId }: { vehiculoId: number }) {
+  const [polizas, setPolizas] = useState<Poliza[] | null>(null)
+
+  useEffect(() => {
+    let vigente = true
+    api
+      .get<Poliza[]>(`/vehiculos/${vehiculoId}/polizas`)
+      .then(({ data: datos }) => {
+        if (vigente) setPolizas(datos)
+      })
+      .catch(() => {
+        if (vigente) setPolizas([])
+      })
+    return () => {
+      vigente = false
+    }
+  }, [vehiculoId])
+
+  if (!polizas) {
+    return null
+  }
+
+  const poliza = polizas.find((p) => p.activo) ?? polizas[0] ?? null
+  if (!poliza) {
+    return (
+      <p className="text-[11px] leading-5 text-faint">
+        Sin póliza de seguro registrada para esta unidad.
+      </p>
+    )
+  }
+
+  const hoyIso = new Date().toISOString().slice(0, 10)
+  const estado = estadoPoliza(poliza.vigencia_fin, hoyIso)
+  const dias = diasEntre(hoyIso, poliza.vigencia_fin)
+
+  return (
+    <div className="rounded-panel border border-line bg-white/[0.03] px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/[0.05]">
+          <ShieldCheck className="h-3.5 w-3.5 text-muted" strokeWidth={1.8} />
+        </span>
+        <p className="text-[11px] font-semibold text-foreground">Póliza de seguro</p>
+        {estado === 'Por vencer' && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+            <CircleAlert className="h-3 w-3" />
+            Vence en {dias} días
+          </span>
+        )}
+        {estado === 'Vencida' && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-negative/40 bg-negative/10 px-2 py-0.5 text-[10px] font-semibold text-negative">
+            <CircleAlert className="h-3 w-3" />
+            Póliza vencida
+          </span>
+        )}
+        {estado === 'Vigente' && (
+          <span className="rounded-full border border-positive/30 bg-positive/10 px-2 py-0.5 text-[10px] font-semibold text-positive">
+            Vigente
+          </span>
+        )}
+      </div>
+      <dl className="mt-2.5 grid gap-x-4 gap-y-1.5 text-[11px] sm:grid-cols-2">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-faint">Aseguradora</dt>
+          <dd className="truncate font-medium text-foreground">{poliza.aseguradora}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-faint">Núm. póliza</dt>
+          <dd className="font-mono text-foreground">{poliza.numero_poliza}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-2 sm:col-span-2">
+          <dt className="text-faint">Vigencia</dt>
+          <dd className="text-foreground tabular-nums">
+            {formatearFechaCorta(poliza.vigencia_inicio)} → {formatearFechaCorta(poliza.vigencia_fin)}
+          </dd>
+        </div>
+        {poliza.cobertura && (
+          <div className="sm:col-span-2">
+            <dt className="text-faint">Cobertura</dt>
+            <dd className="mt-0.5 leading-4 text-muted">{poliza.cobertura}</dd>
+          </div>
+        )}
+      </dl>
+    </div>
+  )
+}
+
 function TarjetaVehiculo({ vehiculo }: { vehiculo: VehiculoOrden }) {
   return (
     <Panel className="h-full">
@@ -221,6 +312,8 @@ function TarjetaVehiculo({ vehiculo }: { vehiculo: VehiculoOrden }) {
             mono
           />
         </div>
+
+        <ResumenPoliza vehiculoId={vehiculo.id} />
       </div>
     </Panel>
   )
@@ -230,7 +323,8 @@ function PanelTotales({ orden }: { orden: OrdenDetalle }) {
   const piezas = aNumero(orden.total_piezas)
   const manoObra = aNumero(orden.total_mano_obra)
   const subtotal = aNumero(orden.subtotal)
-  const iva = aNumero(orden.iva)
+  // El IVA llega del backend en orden.iva; si no viene, se calcula (16%).
+  const iva = aNumero(orden.iva) ?? (subtotal !== null ? subtotal * 0.16 : null)
   const total = aNumero(orden.total)
 
   return (
@@ -280,14 +374,14 @@ function PanelTotales({ orden }: { orden: OrdenDetalle }) {
             </div>
             <div className="my-1 border-t border-line" />
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted">Subtotal</dt>
-              <dd className="text-foreground tabular-nums">
+              <dt className="font-medium text-foreground">Subtotal</dt>
+              <dd className="font-medium text-foreground tabular-nums">
                 {formatearMoneda(subtotal)}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted">IVA (16%)</dt>
-              <dd className="text-foreground tabular-nums">
+              <dt className="font-medium text-foreground">IVA (16%)</dt>
+              <dd className="font-medium text-foreground tabular-nums">
                 {formatearMoneda(iva)}
               </dd>
             </div>
@@ -362,7 +456,8 @@ function PanelDatosOrden({ orden }: { orden: OrdenDetalle }) {
 
 function HojaImpresion({ orden }: { orden: OrdenDetalle }) {
   const subtotal = aNumero(orden.subtotal)
-  const iva = aNumero(orden.iva)
+  // El IVA llega del backend en orden.iva; si no viene, se calcula (16%).
+  const iva = aNumero(orden.iva) ?? (subtotal !== null ? subtotal * 0.16 : null)
   const total = aNumero(orden.total)
   const moneda = (valor: number | null) =>
     valor === null ? '—' : formatearMoneda(valor)
@@ -495,8 +590,8 @@ function HojaImpresion({ orden }: { orden: OrdenDetalle }) {
               </td>
             </tr>
             <tr>
-              <td className="py-0.5 text-neutral-600">IVA (16%)</td>
-              <td className="py-0.5 text-right tabular-nums">
+              <td className="py-0.5 font-medium text-neutral-900">IVA (16%)</td>
+              <td className="py-0.5 text-right font-medium text-neutral-900 tabular-nums">
                 {moneda(iva)}
               </td>
             </tr>
@@ -553,6 +648,7 @@ type TabDetalle = 'resumen' | 'inspeccion' | 'danos' | 'fotos' | 'notas' | 'tiem
 
 export function DetalleOrden() {
   const { usuario } = useAuth()
+  const navegar = useNavigate()
   const { id } = useParams<{ id: string }>()
   const ordenId = Number(id)
   const idValido = Number.isInteger(ordenId) && ordenId > 0
@@ -564,6 +660,9 @@ export function DetalleOrden() {
   const [avanzando, setAvanzando] = useState(false)
   const [mensajeAccion, setMensajeAccion] = useState<string | null>(null)
   const [errorAccion, setErrorAccion] = useState<string | null>(null)
+  // Confirmación de cierre de orden cuando hay saldo pendiente (Listo -> Entregado)
+  const [confirmandoEntrega, setConfirmandoEntrega] = useState(false)
+  const [saldoPendiente, setSaldoPendiente] = useState<number | null>(null)
   const [mostrarCancelacion, setMostrarCancelacion] = useState(false)
   const [mostrarEdicion, setMostrarEdicion] = useState(false)
   const [mostrarSubirFotos, setMostrarSubirFotos] = useState(false)
@@ -780,10 +879,18 @@ export function DetalleOrden() {
     )
   }
 
-  const siguiente = etapasSiguientes(orden.estado)[0] ?? null
+  // "Listo" no está en ETAPAS_FLUJO (el cierre es un flujo aparte): el
+  // destino "Entregado" se calcula aquí para el botón de cerrar y facturar.
+  const siguiente: EstadoOrden | null =
+    orden.estado === 'Listo'
+      ? 'Entregado'
+      : (etapasSiguientes(orden.estado)[0] ?? null)
+  // El cierre de orden (Listo -> Entregado) es exclusivo del Administrador;
+  // el Mecánico solo avanza dentro del flujo de taller.
   const puedeAvanzar =
     orden.activo &&
-    (usuario?.rol === 'Administrador' || usuario?.rol === 'Mecanico')
+    (usuario?.rol === 'Administrador' ||
+      (usuario?.rol === 'Mecanico' && orden.estado !== 'Listo'))
   const puedeEditar =
     orden.activo &&
     usuario?.rol === 'Administrador' &&
@@ -797,6 +904,40 @@ export function DetalleOrden() {
 
   async function alAvanzarEtapa() {
     if (!orden || !siguiente) {
+      return
+    }
+
+    // Cierre de orden (Listo -> Entregado): se valida primero el saldo. Con
+    // saldo 0 se entrega la orden y se redirige a Facturación con la orden
+    // precargada; con saldo pendiente se pregunta si se solicita autorización
+    // o se cancela la operación.
+    if (siguiente === 'Entregado') {
+      setAvanzando(true)
+      setMensajeAccion(null)
+      setErrorAccion(null)
+      try {
+        const saldo = await obtenerSaldo(orden.id)
+        const pendiente = aNumero(saldo.saldo) ?? 0
+        if (pendiente > 0) {
+          setSaldoPendiente(pendiente)
+          setConfirmandoEntrega(true)
+          return
+        }
+        await avanzarEtapa(orden.id)
+        // Se recarga el detalle para traer los totales recalculados por el
+        // backend (piezas + mano de obra + IVA) sin mostrar el esqueleto.
+        const detalle = await obtenerOrden(orden.id)
+        setOrden(detalle)
+        navegar(`/facturacion?orden_id=${orden.id}`, {
+          state: { ordenId: orden.id },
+        })
+      } catch (fallo) {
+        setErrorAccion(
+          mensajeDeError(fallo, 'No se pudo cerrar la orden.'),
+        )
+      } finally {
+        setAvanzando(false)
+      }
       return
     }
 
@@ -853,7 +994,9 @@ export function DetalleOrden() {
                 )}
                 {avanzando
                   ? 'Avanzando…'
-                  : `Avanzar a ${etiquetaEtapa(siguiente)}`}
+                  : siguiente === 'Entregado'
+                    ? 'Cerrar orden y facturar'
+                    : `Avanzar a ${etiquetaEtapa(siguiente)}`}
               </Boton>
             )}
             {puedeEditar && (
@@ -907,6 +1050,43 @@ export function DetalleOrden() {
           >
             ×
           </button>
+        </div>
+      )}
+
+      {confirmandoEntrega && saldoPendiente !== null && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-panel border border-amber-400/30 bg-amber-400/10 px-4 py-3.5 text-[12px] leading-5 text-foreground sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>
+            La orden {numeroOrden(orden.id)} tiene saldo pendiente de{' '}
+            <span className="font-semibold text-amber-300 tabular-nums">
+              {formatearMoneda(saldoPendiente)}
+            </span>
+            . ¿Deseas solicitar autorización para entregar con saldo o
+            cancelar la operación?
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Boton
+              onClick={() =>
+                navegar('/autorizaciones', {
+                  state: { ordenId: orden.id, tipo: 'Saldo_Pendiente' },
+                })
+              }
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Solicitar autorización
+            </Boton>
+            <Boton
+              variante="secundario"
+              onClick={() => {
+                setConfirmandoEntrega(false)
+                setSaldoPendiente(null)
+              }}
+            >
+              Cancelar
+            </Boton>
+          </div>
         </div>
       )}
 
