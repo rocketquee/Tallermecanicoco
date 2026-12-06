@@ -680,6 +680,118 @@
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
+<style>
+  /* ---------- Documento de entrega (secciones inferiores) ---------- */
+  html, body { height: auto; min-height: 100%; }
+  body { overflow-y: auto; }
+  .topbar { position: sticky; top: 0; }
+  .chip-link { color: var(--accent); text-decoration: none; }
+  .chip-link:hover { background: var(--accent-soft); }
+
+  .doc {
+    border-top: 1px solid var(--border);
+    background:
+      radial-gradient(900px 400px at 85% 0%, rgba(167, 139, 250, .07), transparent 60%),
+      var(--bg-soft);
+    padding: 42px 22px 140px;
+  }
+  .doc-inner { max-width: 1080px; margin: 0 auto; }
+  .doc-titulo { margin: 0; font-size: 24px; letter-spacing: .2px; }
+  .doc-titulo span { color: var(--accent); }
+  .doc-sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+  .doc h3 {
+    margin: 40px 0 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-soft);
+    color: var(--accent);
+    font-size: 14px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .doc h3 + p { margin: 10px 0 14px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+  .doc h3 + p code, .doc li code { color: var(--accent); font-size: 12px; }
+
+  .tabla-doc {
+    width: 100%;
+    margin: 12px 0 22px;
+    border-collapse: collapse;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--panel);
+    font-size: 12.5px;
+  }
+  .tabla-doc th, .tabla-doc td {
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .tabla-doc tr:last-child td { border-bottom: none; }
+  .tabla-doc th {
+    background: var(--card);
+    color: var(--muted);
+    font-size: 10.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  .tabla-doc td code { color: var(--accent); font-size: 11.5px; }
+  .tabla-doc .mono { font-family: Consolas, "Courier New", monospace; }
+  .tabla-doc .ok { color: var(--green); font-weight: 700; }
+
+  pre.bloque {
+    margin: 12px 0 22px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #0a111d;
+    color: #cfe0f3;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  pre.bloque .com { color: #647a98; }
+
+  .grid-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .grid-dos { grid-template-columns: 1fr; } }
+
+  /* ---------- Botón flotante "Guardar como PDF" ---------- */
+  .btn-flotante {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 20px;
+    border: 1px solid rgba(34, 211, 238, .55);
+    border-radius: 999px;
+    background: linear-gradient(145deg, #0f2a3a, #0b1a2b);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: var(--shadow), 0 0 24px rgba(34, 211, 238, .18);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-flotante:hover { transform: translateY(-2px); box-shadow: var(--shadow), 0 0 32px rgba(34, 211, 238, .3); }
+  .btn-flotante svg { width: 16px; height: 16px; color: var(--accent); }
+
+  /* ---------- Impresión (el botón flotante usa window.print()) ---------- */
+  @media print {
+    html, body { height: auto; }
+    body { overflow: visible; }
+    .sidebar, .toolbar, .btn-flotante, .backdrop, .panel, .toast { display: none !important; }
+    .layout { display: block; height: auto; }
+    .workspace { overflow: visible; }
+    .diagram-scroll { overflow: visible; height: auto; max-height: none; }
+    #diagrama svg { max-width: 100% !important; height: auto !important; }
+    .doc { border-top: none; padding-bottom: 40px; page-break-before: always; }
+    .tabla-doc, pre.bloque { page-break-inside: avoid; }
+  }
+</style>
 </head>
 <body>
 
@@ -694,14 +806,15 @@
     </div>
     <div>
       <h1>Apex <span>Elite Motorsport</span> · Diagrama E-R</h1>
-      <p>Apex Elite Motorsport · PostgreSQL 16 · 21 tablas</p>
+      <p>Apex Elite Motorsport · PostgreSQL 18.7 (Aiven) · 22 tablas</p>
     </div>
   </div>
   <div class="stats" aria-label="Resumen del modelo">
-    <span class="chip"><span class="dot"></span><b>21</b> tablas</span>
-    <span class="chip"><b>218</b> columnas</span>
-    <span class="chip"><b>24</b> relaciones</span>
-    <span class="chip"><b>6</b> triggers</span>
+    <span class="chip"><span class="dot"></span><b>22</b> tablas</span>
+    <span class="chip"><b>224</b> columnas</span>
+    <span class="chip"><b>25</b> relaciones</span>
+    <span class="chip"><b>40</b> triggers</span>
+    <a class="chip chip-link" href="#documento">Documento ↓</a>
   </div>
 </header>
 
@@ -758,6 +871,138 @@
   </main>
 </div>
 
+<!-- ================= Documento de entrega ================= -->
+<section class="doc" id="documento">
+  <div class="doc-inner">
+    <h2 class="doc-titulo">Apex <span>Elite Motorsport</span> · Documento de entrega</h2>
+    <p class="doc-sub">Diagrama E-R interactivo + datos de prueba, triggers/funciones y validación con el cliente · PostgreSQL 18.7 en Aiven · actualizado el 2026-12-05</p>
+
+    <h3>1 · Datos de prueba (demo) sembrados en Aiven</h3>
+    <p>La base <code>defaultdb</code> quedó limpia y con datos coherentes: 9 clientes, 12 vehículos, 40 refacciones, 10 proveedores, 8 órdenes de servicio, 21 citas, 13 pólizas activas y bitácora poblada. Ejemplos reales sembrados:</p>
+
+    <div class="grid-dos">
+      <div>
+        <table class="tabla-doc">
+          <thead><tr><th>Usuario</th><th>Rol</th><th>Correo</th><th>Contraseña (actualizada)</th></tr></thead>
+          <tbody>
+            <tr><td>Gabriel</td><td>Administrador</td><td class="mono">gabriel@pizarrogarage.mx</td><td class="mono">gabrielapex-alite</td></tr>
+            <tr><td>Ana</td><td>Recepción</td><td class="mono">ana.torres@pizarrogarage.mx</td><td class="mono">anaapex-alite</td></tr>
+            <tr><td>Luis</td><td>Mecánico</td><td class="mono">luis.ramirez@pizarrogarage.mx</td><td class="mono">luisapex-elite</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <table class="tabla-doc">
+          <thead><tr><th>Placas</th><th>Póliza demo</th><th>Vigencia fin</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">FER-488</td><td class="mono">DEMO-11 · Aseguradora Demo</td><td class="mono">2027-10-29</td></tr>
+            <tr><td class="mono">PPG-007-G</td><td class="mono">DEMO-7 · Aseguradora Demo</td><td class="mono">2027-10-27</td></tr>
+            <tr><td class="mono">PPG-003-C</td><td class="mono">DEMO-3 · Aseguradora Demo</td><td class="mono">2027-10-27</td></tr>
+            <tr><td class="mono">PPG-006-F</td><td class="mono">DEMO-6 · Aseguradora Demo</td><td class="mono">2027-06-19</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-dos">
+      <div>
+        <table class="tabla-doc">
+          <thead><tr><th>Refacciones (ejemplo)</th><th>Stock actual</th><th>Stock mínimo</th></tr></thead>
+          <tbody>
+            <tr><td>40 refacciones de lujo (frenos, filtros, aceites)</td><td class="mono">&gt; 5</td><td class="mono">2</td></tr>
+            <tr><td colspan="3">Alerta automática cuando <code>stock_actual &lt;= stock_minimo</code> (INV-03, índice <code>idx_refacciones_stock</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <table class="tabla-doc">
+          <thead><tr><th>Proveedores sembrados</th><th>Origen</th></tr></thead>
+          <tbody>
+            <tr><td>AutoZone</td><td>Nacional</td></tr>
+            <tr><td>Refaccionaria Central</td><td>Nacional</td></tr>
+            <tr><td>Distribuidora OEM</td><td>Internacional (Italia, Alemania, Inglaterra — PRV-01)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <h3>2 · Triggers y funciones destacadas</h3>
+    <p>Implementados en <code>sql/</code> (40 triggers en total). Los tres más importantes para el negocio:</p>
+
+    <p><b>2.1 Descuento automático de stock al usar una pieza (INV-02)</b> — dentro de la transacción de <code>POST /api/v1/ordenes/{id}/registrar-avance</code>:</p>
+<pre class="bloque"><span class="com">-- Si no hay stock suficiente la operación se rechaza con 409</span>
+UPDATE refacciones
+   SET stock_actual = stock_actual - :cantidad
+ WHERE id = :refaccion_id
+   AND stock_actual &gt;= :cantidad;
+
+INSERT INTO movimientos_inventario (refaccion_id, orden_id, tipo, cantidad, motivo)
+VALUES (:refaccion_id, :orden_id, 'Salida', :cantidad, 'Uso en orden ORD-XXXX');</pre>
+
+    <p><b>2.2 Función <code>fn_valor_en_custodia()</code> (VEH-07 / REP-04)</b> — valor total de los autos dentro del taller, para el reporte a la aseguradora (<code>sql/11_procedimientos_funciones.sql</code>):</p>
+<pre class="bloque">CREATE FUNCTION fn_valor_en_custodia()
+RETURNS NUMERIC(14, 2) LANGUAGE plpgsql STABLE AS $$
+DECLARE v_total NUMERIC(14, 2) DEFAULT 0.00;
+BEGIN
+  SELECT COALESCE(SUM(v.valor_aproximado), 0.00) INTO v_total
+    FROM vehiculos v
+   WHERE v.activo = TRUE
+     AND v.valor_aproximado IS NOT NULL
+     AND EXISTS (SELECT 1 FROM ordenes_servicio o
+                 WHERE o.vehiculo_id = v.id AND o.activo = TRUE
+                   AND o.estado &lt;&gt; 'Entregado');
+  RETURN v_total;
+END $$;
+
+<span class="com">-- Uso: SELECT fn_valor_en_custodia() AS valor_en_custodia_mxn;</span></pre>
+
+    <p><b>2.3 Trigger de auditoría inmutable de <code>bitacora</code> (SEG-06 / ORD-08)</b> — bloquea UPDATE y DELETE con <code>ERRCODE 'P0001'</code> (<code>sql/06_seguridad.sql</code>); lo mismo aplica a <code>historial_etapas</code> con <code>fn_historial_etapas_inmutable()</code>:</p>
+<pre class="bloque">CREATE OR REPLACE FUNCTION fn_bitacora_inmutable() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'bitacora: es inmutable, no se permite borrar asientos'
+      USING ERRCODE = 'P0001';
+  END IF;
+  RAISE EXCEPTION 'bitacora: es inmutable, no se permite modificar asientos'
+    USING ERRCODE = 'P0001';
+END $$;
+
+CREATE TRIGGER trg_bitacora_bu BEFORE UPDATE ON bitacora
+  FOR EACH ROW EXECUTE FUNCTION fn_bitacora_inmutable();
+CREATE TRIGGER trg_bitacora_bd BEFORE DELETE ON bitacora
+  FOR EACH ROW EXECUTE FUNCTION fn_bitacora_inmutable();</pre>
+
+    <p>Complemento: <code>sp_calcular_total_orden(p_orden_id)</code> recalcula piezas + mano de obra + IVA 16% de una orden, y <code>fn_validar_detalle_orden_xor()</code> (triggers <code>trg_detalle_orden_bi/bu</code>) garantiza que cada línea de <code>detalle_orden</code> tenga servicio <b>o</b> refacción, nunca ambos.</p>
+
+    <h3>3 · Validación con el cliente (requisitos de la entrevista implementados)</h3>
+    <p>Resumen de los requerimientos levantados en la entrevista que ya están operating en el sistema:</p>
+    <table class="tabla-doc">
+      <thead><tr><th>Requisito de la entrevista</th><th>ID</th><th>¿Cómo se cumplió?</th><th>Estado</th></tr></thead>
+      <tbody>
+        <tr><td>Cerrar la orden y generar la factura con un solo botón</td><td class="mono">FAC-01</td><td>Botón "Cerrar orden y facturar" (Administrador, Listo → Entregado) con validación de saldo y redirección a Facturación con la orden precargada</td><td class="ok">✅</td></tr>
+        <tr><td>Bloquear el cierre si hay saldo pendiente, salvo autorización</td><td class="mono">FAC-02</td><td>409 en backend si saldo &gt; 0 sin autorización "Saldo_Pendiente" aprobada; en pantalla se ofrece solicitar autorización o cancelar</td><td class="ok">✅</td></tr>
+        <tr><td>IVA del 16% desglosado y visible para el cliente</td><td class="mono">PAG-01 / FAC-03</td><td>Fila explícita "IVA (16%)" en el panel de totales y en la hoja imprimible: refacciones, mano de obra, subtotal, IVA, total</td><td class="ok">✅</td></tr>
+        <tr><td>Registrar póliza de seguro (aseguradora, número, vigencia, cobertura)</td><td class="mono">VEH-04</td><td>Sección "Póliza de seguro" en el modal del vehículo + CRUD <code>/polizas</code> y <code>GET /vehiculos/{id}/polizas</code>; resumen en el detalle de la orden</td><td class="ok">✅</td></tr>
+        <tr><td>Avisar 30 días antes del vencimiento de la póliza</td><td class="mono">VEH-05</td><td>Badge ámbar "Vence en X días" en la vista del vehículo y en el detalle de la orden (índice <code>idx_polizas_vigencia_fin</code>)</td><td class="ok">✅</td></tr>
+        <tr><td>Cuatro etapas de la orden y avance por el mecánico</td><td class="mono">ORD-02/04/05</td><td>Flujo Recibido → Diagnóstico → Reparación → Listo → Entregado con historial inmutable; el Mecánico solo avanza sus órdenes</td><td class="ok">✅</td></tr>
+        <tr><td>Bitácora de quién hizo cada cambio y a qué hora</td><td class="mono">ORD-08 / SEG-06</td><td>Tabla <code>bitacora</code> inmutable por triggers (P0001) + <code>historial_etapas</code>; cada acción registra usuario y timestamp</td><td class="ok">✅</td></tr>
+        <tr><td>Tres roles con permisos diferenciados; precios ocultos al mecánico</td><td class="mono">SEG-01/02/03/18</td><td>Administrador / Recepción / Mecánico con JWT + RLS por fila (<code>app.rol</code>); el Mecánico recibe importes en null</td><td class="ok">✅</td></tr>
+        <tr><td>Descontar piezas del inventario al asignarlas a una orden</td><td class="mono">INV-02</td><td>Transacción de registrar-avance descuenta <code>stock_actual</code> y deja kardex en <code>movimientos_inventario</code></td><td class="ok">✅</td></tr>
+        <tr><td>Alertar cuando una pieza tenga 2 o menos unidades</td><td class="mono">INV-03</td><td>Índice <code>idx_refacciones_stock</code> + centro de alertas del dashboard</td><td class="ok">✅</td></tr>
+        <tr><td>Autorización del administrador en órdenes &gt; $250,000 y entrega con saldo</td><td class="mono">AUT-01/04</td><td>Tabla <code>autorizaciones</code> (Monto_Alto / Saldo_Pendiente); la orden se congela hasta aprobar</td><td class="ok">✅</td></tr>
+        <tr><td>Anticipos y pagos en partes con saldo visible</td><td class="mono">PAG-03/05</td><td>Tabla <code>pagos</code> + endpoint de saldo por orden (<code>/pagos/orden/{id}/saldo</code>)</td><td class="ok">✅</td></tr>
+        <tr><td>Reportes exportables a Excel y PDF</td><td class="mono">REP-05</td><td>Módulo de reportes con PDF (gráficas matplotlib) y Excel</td><td class="ok">✅</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<button type="button" class="btn-flotante" id="btn-pdf" onclick="window.print()" title="Imprimir o guardar como PDF">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+  Guardar como PDF
+</button>
+
 <div class="backdrop" id="backdrop"></div>
 
 <aside class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-titulo" aria-hidden="true">
@@ -793,7 +1038,7 @@
   "use strict";
 
   const DB = {
-  "generated": "2026-11-18",
+  "generated": "2026-12-05",
   "tables": [
     {
       "name": "clientes",
@@ -2414,6 +2659,14 @@
           "comment": "Fecha y hora de la última modificación (auditoría SEG-06)"
         },
         {
+          "name": "datos_cfdi",
+          "type": "JSONB",
+          "null": true,
+          "auto": false,
+          "def": null,
+          "comment": "Snapshot inmutable del CFDI 4.0 (emisor, receptor, conceptos, IVA desglosado) generado en modo DEMO (FAC-03, FAC-05)"
+        },
+        {
           "name": "activo",
           "type": "BOOLEAN",
           "null": false,
@@ -2426,6 +2679,7 @@
         "id",
         "orden_id",
         "numero_factura",
+        "datos_cfdi",
         "total",
         "estado"
       ]
@@ -2884,6 +3138,61 @@
         "clave",
         "valor"
       ]
+    },
+    {
+      "name": "tokens_revocados",
+      "comment": "Tokens JWT revocados antes de su expiración (lista negra de sesión)",
+      "desc": "Cada token JWT revocado (cierre de sesión forzado, cambio de contraseña) queda registrado por su jti; la fila expira sola con expires_at. Refuerza SEG-06/SEG-19.",
+      "domain": "Seguridad y auditoría",
+      "cols": [
+        {
+          "name": "jti",
+          "type": "VARCHAR(36)",
+          "null": false,
+          "auto": false,
+          "def": null,
+          "comment": "Identificador único del JWT revocado (PK)",
+          "pk": true
+        },
+        {
+          "name": "usuario_id",
+          "type": "INT",
+          "null": false,
+          "auto": false,
+          "def": null,
+          "comment": "Usuario dueño del token; FK a usuarios.id",
+          "fk": "usuarios.id"
+        },
+        {
+          "name": "motivo",
+          "type": "TEXT",
+          "null": true,
+          "auto": false,
+          "def": null,
+          "comment": "Motivo de la revocación (cierre de sesión, cambio de contraseña, sospecha de robo)"
+        },
+        {
+          "name": "expires_at",
+          "type": "TIMESTAMP",
+          "null": false,
+          "auto": false,
+          "def": null,
+          "comment": "Fecha en que el token habría expirado naturalmente; índice para limpieza"
+        },
+        {
+          "name": "created_at",
+          "type": "TIMESTAMP",
+          "null": false,
+          "auto": false,
+          "def": "CURRENT_TIMESTAMP",
+          "comment": "Fecha y hora de la revocación"
+        }
+      ],
+      "keyAttrs": [
+        "jti",
+        "usuario_id",
+        "expires_at"
+      ]
     }
   ],
   "domains": [
@@ -2932,6 +3241,7 @@
       "name": "Seguridad y auditoría",
       "tables": [
         "usuarios",
+        "tokens_revocados",
         "bitacora",
         "orden_mecanicos",
         "historial_etapas",
@@ -3161,6 +3471,15 @@
       "card": "1 a N",
       "inverse": "N a 1",
       "fk": "historial_etapas.usuario_id"
+    },
+    {
+      "from": "usuarios",
+      "to": "tokens_revocados",
+      "label": "revoca",
+      "symbol": "||--o{",
+      "card": "1 a N",
+      "inverse": "N a 1",
+      "fk": "tokens_revocados.usuario_id"
     }
   ]
 };
@@ -3272,7 +3591,7 @@
       '<span class="pill cyan">' + t.cols.length + ' columnas</span>' +
       '<span class="pill amber">PK: ' + esc(pks.join(", ") || "—") + '</span>' +
       (fks ? '<span class="pill violet">' + fks + ' FK</span>' : '<span class="pill">Sin FK</span>') +
-      '<span class="pill">PostgreSQL 16 · UTF-8</span>';
+      '<span class="pill">PostgreSQL 18.7 · UTF-8</span>';
 
     $("cuenta-columnas").textContent = t.cols.length;
     $("lista-atributos").innerHTML =
@@ -3582,7 +3901,7 @@
         ctx.fillText("Apex Elite Motorsport · Diagrama Entidad-Relación", margen, 46);
         ctx.fillStyle = "#8ea3c0";
         ctx.font = '13px "Segoe UI", Arial, sans-serif';
-        ctx.fillText("Apex Elite Motorsport · 21 tablas · 218 columnas · 24 relaciones · PostgreSQL 16", margen, 70);
+        ctx.fillText("Apex Elite Motorsport · 22 tablas · 224 columnas · 25 relaciones · PostgreSQL 18.7", margen, 70);
         ctx.drawImage(imagen, margen, cabecera, naturalW, naturalH);
         URL.revokeObjectURL(url);
         canvas.toBlob(function (salida) {
