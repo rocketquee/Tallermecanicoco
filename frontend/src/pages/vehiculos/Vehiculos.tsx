@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Pencil, Plus, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Car, Pencil, Plus, RefreshCw } from 'lucide-react'
 import { Boton } from '../../components/ui/Boton'
 import { CampoTexto } from '../../components/formularios/CampoTexto'
 import { clasesBoton } from '../../components/ui/estilosBoton'
@@ -14,6 +14,24 @@ import { listarVehiculos } from '../../services/vehiculos'
 import type { Cliente } from '../../types/clientes'
 import type { Vehiculo } from '../../types/vehiculos'
 import { EditarVehiculoModal } from './EditarVehiculoModal'
+
+/** Paleta de colores por marca premium para badges e iconos. */
+const COLOR_MARCA: Record<string, { borde: string; texto: string; icono: string }> = {
+  'Aston Martin': { borde: 'border-green-600', texto: 'text-green-500', icono: 'text-green-500' },
+  'Ferrari': { borde: 'border-red-600', texto: 'text-red-500', icono: 'text-red-500' },
+  'McLaren': { borde: 'border-orange-500', texto: 'text-orange-400', icono: 'text-orange-400' },
+  'BMW': { borde: 'border-blue-500', texto: 'text-blue-400', icono: 'text-blue-400' },
+  'Mercedes-AMG': { borde: 'border-slate-400', texto: 'text-slate-300', icono: 'text-slate-300' },
+  'Porsche': { borde: 'border-amber-500', texto: 'text-amber-400', icono: 'text-amber-400' },
+  'Lamborghini': { borde: 'border-yellow-500', texto: 'text-yellow-400', icono: 'text-yellow-400' },
+  'Bentley': { borde: 'border-stone-500', texto: 'text-stone-400', icono: 'text-stone-400' },
+  'Rolls-Royce': { borde: 'border-zinc-400', texto: 'text-zinc-300', icono: 'text-zinc-300' },
+  'Audi': { borde: 'border-red-500', texto: 'text-red-400', icono: 'text-red-400' },
+}
+
+function obtenerColorMarca(marca: string) {
+  return COLOR_MARCA[marca] ?? { borde: 'border-zinc-600', texto: 'text-zinc-400', icono: 'text-zinc-400' }
+}
 
 interface EstadoUbicacion {
   mensaje?: string
@@ -302,8 +320,13 @@ export function Vehiculos() {
                         </span>
                       </td>
 
-                      <td className="px-4 py-4 font-medium text-foreground">
-                        {vehiculo.marca}
+                      <td className="px-4 py-4">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-medium ${obtenerColorMarca(vehiculo.marca).borde} ${obtenerColorMarca(vehiculo.marca).texto}`}
+                        >
+                          <Car className={`h-3.5 w-3.5 ${obtenerColorMarca(vehiculo.marca).icono}`} strokeWidth={2} />
+                          {vehiculo.marca}
+                        </span>
                       </td>
 
                       <td className="px-4 py-4">

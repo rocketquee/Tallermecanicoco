@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Boton } from '../../components/ui/Boton'
@@ -10,6 +10,7 @@ import {
 } from '../../components/clientes/EtiquetasCliente'
 import { FormularioCliente } from '../../components/clientes/FormularioCliente'
 import { actualizarCliente, obtenerCliente } from '../../services/clientes'
+import { listarOrdenes } from '../../services/ordenes'
 import { mensajeDeError } from '../../services/errores'
 import { obtenerUsuario } from '../../services/sesion'
 import type {
@@ -17,6 +18,7 @@ import type {
   ClientePayload,
   VehiculoResumen,
 } from '../../types/clientes'
+import type { EstadoOrden, Orden } from '../../types/ordenes'
 
 interface EstadoUbicacion {
   mensaje?: string
@@ -109,18 +111,41 @@ function Dato({
 
 function VehiculosCliente({
   vehiculos,
+  ordenes,
   esMecanico,
 }: {
   vehiculos: VehiculoResumen[]
+  ordenes: Orden[]
   esMecanico: boolean
 }) {
+  const estadosActivos: EstadoOrden[] = ['Recibido', 'Diagnostico', 'Reparacion', 'Listo']
+  const estadosFinalizados: EstadoOrden[] = ['Entregado', 'Cancelado']
+
+  const ordenesPorVehiculo = useMemo(() => {
+    const mapa: Record<number, Orden[]> = {}
+    for (const orden of ordenes) {
+      if (!mapa[orden.vehiculo_id]) {
+        mapa[orden.vehiculo_id] = []
+      }
+      mapa[orden.vehiculo_id].push(orden)
+    }
+    return mapa
+  }, [ordenes])
+
+  const obtenerEstadoVehiculo = (vehiculoId: number) => {
+    const vehOrdenes = ordenesPorVehiculo[vehiculoId] ?? []
+    const activas = vehOrdenes.filter((o) => estadosActivos.includes(o.estado)).length
+    const finalizadas = vehOrdenes.filter((o) => estadosFinalizados.includes(o.estado)).length
+    return { activas, finalizadas, total: vehOrdenes.length }
+  }
+
   return (
     <section className="overflow-hidden rounded-panel border border-line bg-panel">
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Vehículos</h2>
           <p className="mt-0.5 text-xs text-faint">
-            Unidades vigentes registradas a nombre del cliente.
+            Unidades vigentes registradas a nombre del cliente y su historial de órdenes.
           </p>
         </div>
         <span className="rounded-full border border-line bg-panel px-2.5 py-1 text-xs font-medium text-muted">
@@ -136,7 +161,7 @@ function VehiculosCliente({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[880px] text-left text-sm">
             <thead className="bg-white/[0.02] text-[11px] tracking-wider text-faint uppercase">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold sm:px-5">
@@ -147,6 +172,12 @@ function VehiculosCliente({
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Año
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold text-center">
+                  Órdenes activas
+                </th>
+                <th scope="col" className="px-4 py-3 font-semibold text-center">
+                  Historial
                 </th>
                 <th scope="col" className="px-4 py-3 font-semibold">
                   Kilometraje
@@ -160,50 +191,72 @@ function VehiculosCliente({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {vehiculos.map((vehiculo) => (
-                <tr
-                  key={vehiculo.id}
-                  className="transition hover:bg-white/[0.025]"
-                >
-                  <td className="px-4 py-3.5 sm:px-5">
-                    <span className="inline-flex rounded-md border border-line bg-white/[0.03] px-2 py-1 font-mono text-xs font-semibold tracking-wider text-foreground">
-                      {vehiculo.placas}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <p className="font-medium text-foreground">
-                      {vehiculo.marca} {vehiculo.modelo}
-                    </p>
-                    <p className="mt-0.5 text-xs text-faint">
-                      {vehiculo.color ? `${vehiculo.color} · ` : ''}
-                      {vehiculo.vin ? `VIN ${vehiculo.vin}` : 'Sin VIN'}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3.5 text-muted">
-                    {vehiculo.anio}
-                  </td>
-                  <td className="px-4 py-3.5 text-muted">
-                    {vehiculo.kilometraje_entrada == null
-                      ? '—'
-                      : formatearKilometraje(vehiculo.kilometraje_entrada)}
-                  </td>
-                  <td className="px-4 py-3.5 text-right sm:px-5">
-                    {vehiculo.valor_aproximado == null ? (
-                      esMecanico ? (
-                        <span className="text-xs font-medium text-faint">
-                          Oculto para tu rol
+              {vehiculos.map((vehiculo) => {
+                const { activas, finalizadas } = obtenerEstadoVehiculo(vehiculo.id)
+                return (
+                  <tr
+                    key={vehiculo.id}
+                    className="transition hover:bg-white/[0.025]"
+                  >
+                    <td className="px-4 py-3.5 sm:px-5">
+                      <span className="inline-flex rounded-md border border-line bg-white/[0.03] px-2 py-1 font-mono text-xs font-semibold tracking-wider text-foreground">
+                        {vehiculo.placas}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <p className="font-medium text-foreground">
+                        {vehiculo.marca} {vehiculo.modelo}
+                      </p>
+                      <p className="mt-0.5 text-xs text-faint">
+                        {vehiculo.color ? `${vehiculo.color} · ` : ''}
+                        {vehiculo.vin ? `VIN ${vehiculo.vin}` : 'Sin VIN'}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3.5 text-muted">
+                      {vehiculo.anio}
+                    </td>
+                    <td className="px-4 py-3.5 text-center">
+                      {activas > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-xs font-medium text-amber-300">
+                          <span className="relative h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" aria-hidden="true" />
+                          {activas} {activas === 1 ? 'activa' : 'activas'}
                         </span>
                       ) : (
-                        <span className="text-faint">—</span>
-                      )
-                    ) : (
-                      <span className="font-medium text-foreground">
-                        {formatearMoneda(vehiculo.valor_aproximado)}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                        <span className="text-xs text-faint">Sin órdenes activas</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-center">
+                      {finalizadas > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-300">
+                          {finalizadas} {finalizadas === 1 ? 'entregada' : 'entregadas'}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-faint">Sin historial</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-muted">
+                      {vehiculo.kilometraje_entrada == null
+                        ? '—'
+                        : formatearKilometraje(vehiculo.kilometraje_entrada)}
+                    </td>
+                    <td className="px-4 py-3.5 text-right sm:px-5">
+                      {vehiculo.valor_aproximado == null ? (
+                        esMecanico ? (
+                          <span className="text-xs font-medium text-faint">
+                            Oculto para tu rol
+                          </span>
+                        ) : (
+                          <span className="text-faint">—</span>
+                        )
+                      ) : (
+                        <span className="font-medium text-foreground">
+                          {formatearMoneda(vehiculo.valor_aproximado)}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -223,6 +276,7 @@ export function ClienteDetalle() {
   const idValido = Number.isInteger(clienteId) && clienteId > 0
 
   const [cliente, setCliente] = useState<ClienteConVehiculos | null>(null)
+  const [ordenes, setOrdenes] = useState<Orden[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editando, setEditando] = useState(false)
@@ -250,10 +304,15 @@ export function ClienteDetalle() {
     setCargando(true)
     setError(null)
     try {
-      const datos = await obtenerCliente(clienteId)
-      setCliente(datos)
+      const [datosCliente, datosOrdenes] = await Promise.all([
+        obtenerCliente(clienteId),
+        listarOrdenes({ cliente_id: clienteId, limit: 200 }),
+      ])
+      setCliente(datosCliente)
+      setOrdenes(datosOrdenes)
     } catch (fallo) {
       setCliente(null)
+      setOrdenes([])
       setError(mensajeDeError(fallo, 'No se pudo cargar la ficha del cliente.'))
     } finally {
       setCargando(false)
@@ -541,6 +600,7 @@ export function ClienteDetalle() {
 
           <VehiculosCliente
             vehiculos={vehiculos}
+            ordenes={ordenes}
             esMecanico={esMecanico}
           />
 
@@ -552,7 +612,7 @@ export function ClienteDetalle() {
       )}
 
       {editando && puedeEditar && (
-        <VehiculosCliente vehiculos={vehiculos} esMecanico={esMecanico} />
+        <VehiculosCliente vehiculos={vehiculos} ordenes={ordenes} esMecanico={esMecanico} />
       )}
     </div>
   )

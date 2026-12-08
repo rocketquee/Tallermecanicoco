@@ -15,6 +15,7 @@ import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EstadoTabla } from '../../components/ui/EstadoTabla'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { listarClientes } from '../../services/clientes'
+import { listarVehiculos } from '../../services/vehiculos'
 import { mensajeDeError } from '../../services/errores'
 import { obtenerUsuario } from '../../services/sesion'
 import type { CategoriaCliente, Cliente } from '../../types/clientes'
@@ -45,6 +46,7 @@ export function ListaClientes() {
   const esMecanico = usuario?.rol === 'Mecanico'
 
   const [clientes, setClientes] = useState<Cliente[]>([])
+  const [vehiculosPorCliente, setVehiculosPorCliente] = useState<Record<number, number>>({})
   const [busqueda, setBusqueda] = useState('')
   const [busquedaAplicada, setBusquedaAplicada] = useState('')
   const [categoria, setCategoria] = useState<'' | CategoriaCliente>('')
@@ -66,22 +68,36 @@ export function ListaClientes() {
     setCargando(true)
     setError(null)
 
-    listarClientes({
-      q: busquedaAplicada || undefined,
-      categoria: categoria || undefined,
-      incluir_inactivos: incluirInactivos,
-      limit: 200,
-    })
-      .then((datos) => {
-        if (vigente) {
-          setClientes(datos)
+    Promise.all([
+      listarClientes({
+        q: busquedaAplicada || undefined,
+        categoria: categoria || undefined,
+        incluir_inactivos: incluirInactivos,
+        limit: 200,
+      }),
+      listarVehiculos({ limit: 500 }),
+    ])
+      .then(([datosClientes, datosVehiculos]) => {
+        if (!vigente) {
+          return
         }
+
+        const mapaVehiculos: Record<number, number> = {}
+        for (const vehiculo of datosVehiculos) {
+          if (vehiculo.activo) {
+            mapaVehiculos[vehiculo.cliente_id] = (mapaVehiculos[vehiculo.cliente_id] || 0) + 1
+          }
+        }
+
+        setClientes(datosClientes)
+        setVehiculosPorCliente(mapaVehiculos)
       })
       .catch((fallo: unknown) => {
         if (!vigente) {
           return
         }
         setClientes([])
+        setVehiculosPorCliente({})
         setError(
           mensajeDeError(
             fallo,
@@ -252,6 +268,9 @@ export function ListaClientes() {
                   <th scope="col" className="px-4 py-3 font-medium">
                     Teléfono
                   </th>
+                  <th scope="col" className="px-4 py-3 font-medium text-center">
+                    Vehículos
+                  </th>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Categoría
                   </th>
@@ -267,63 +286,83 @@ export function ListaClientes() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {clientes.map((cliente) => (
-                  <tr
-                    key={cliente.id}
-                    className={`transition hover:bg-white/[0.025] ${
-                      cliente.activo ? '' : 'opacity-60'
-                    }`}
-                  >
-                    <td className="px-4 py-4 sm:px-5">
-                      <div className="flex flex-col gap-1.5">
-                        <span className="font-medium text-foreground">
-                          {cliente.nombre}
-                        </span>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {cliente.correo && (
-                            <span className="text-[11px] text-faint">
-                              {cliente.correo}
-                            </span>
-                          )}
-                          {cliente.confidencial && <EtiquetaConfidencial />}
+                {clientes.map((cliente) => {
+                  const totalVehiculos = vehiculosPorCliente[cliente.id] ?? 0
+                  return (
+                    <tr
+                      key={cliente.id}
+                      className={`transition hover:bg-white/[0.025] ${
+                        cliente.activo ? '' : 'opacity-60'
+                      }`}
+                    >
+                      <td className="px-4 py-4 sm:px-5">
+                        <div className="flex flex-col gap-1.5">
+                          <span className="font-medium text-foreground">
+                            {cliente.nombre}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {cliente.correo && (
+                              <span className="text-[11px] text-faint">
+                                {cliente.correo}
+                              </span>
+                            )}
+                            {cliente.confidencial && <EtiquetaConfidencial />}
+                          </div>
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="px-4 py-4 text-muted">
-                      {cliente.telefono1 ?? (
-                        <span className="text-[11px] text-faint">
-                          Sin teléfono
-                        </span>
-                      )}
-                      {cliente.telefono2 && (
-                        <p className="mt-0.5 text-[11px] text-faint">
-                          {cliente.telefono2}
-                        </p>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-4">
-                      <EtiquetaCategoria categoria={cliente.categoria} />
-                    </td>
-
-                    <td className="px-4 py-4">
-                      <EtiquetaEstado activo={cliente.activo} />
-                    </td>
-
-                    <td className="px-4 py-4 text-right sm:px-5">
-                      <Link
-                        to={`/clientes/${cliente.id}`}
-                        className={clasesBoton(
-                          'secundario',
-                          'px-3 py-1.5 text-[11px]',
+                      <td className="px-4 py-4 text-muted">
+                        {cliente.telefono1 ?? (
+                          <span className="text-[11px] text-faint">
+                            Sin teléfono
+                          </span>
                         )}
-                      >
-                        Ver detalle
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                        {cliente.telefono2 && (
+                          <p className="mt-0.5 text-[11px] text-faint">
+                            {cliente.telefono2}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-4 text-center">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums ${
+                            totalVehiculos > 0
+                              ? 'border-sky-400/30 bg-sky-400/10 text-sky-300'
+                              : 'border-line bg-white/[0.03] text-muted'
+                          }`}
+                        >
+                          {totalVehiculos > 0 && (
+                            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM12 2a2 2 0 00-2 2c0 1.2.8 2.4 1.12 2.82.14.18.16.45.07.64l-1.82 1.82A6.5 6.5 0 002 12c0 3.57 2.9 6.45 6.45 6.45a6.5 6.5 0 001.79-.43l1.82 1.82c-.18.19-.45.17-.64.07C8.6 21.2 7.48 20 7.48 18.8a2 2 0 01.52-1.38 17.47 17.47 0 004.08-8.12c.49-.88.24-2-.86-2.19a17.47 17.47 0 00-5.03-1.13c-1.07 0-2.07.26-2.95.72A2 2 0 002 12c0 3.57 2.9 6.45 6.45 6.45 1.85 0 3.55-.67 4.85-1.82" />
+                            </svg>
+                          )}
+                          {totalVehiculos === 1 ? '1 Auto' : `${totalVehiculos} Autos`}
+                        </span>
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <EtiquetaCategoria categoria={cliente.categoria} />
+                      </td>
+
+                      <td className="px-4 py-4">
+                        <EtiquetaEstado activo={cliente.activo} />
+                      </td>
+
+                      <td className="px-4 py-4 text-right sm:px-5">
+                        <Link
+                          to={`/clientes/${cliente.id}`}
+                          className={clasesBoton(
+                            'secundario',
+                            'px-3 py-1.5 text-[11px]',
+                          )}
+                        >
+                          Ver detalle
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
