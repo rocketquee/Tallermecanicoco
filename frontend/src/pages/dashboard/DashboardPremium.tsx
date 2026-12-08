@@ -113,7 +113,7 @@ function ChartPanel({
   return (
     <Panel className={className}>
       <PanelCabecera titulo={title} descripcion={description} />
-      <div className="p-5 h-[300px]">{children}</div>
+      <div className="p-5 h-[300px] bg-panel">{children}</div>
     </Panel>
   )
 }

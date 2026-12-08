@@ -516,7 +516,7 @@ export function Dashboard() {
                 </p>
               </div>
             ) : (
-              <div className="h-[260px] px-2 py-4">
+              <div className="h-[260px] px-2 py-4 bg-panel">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={datosMensuales}
@@ -576,7 +576,7 @@ export function Dashboard() {
                 </p>
               </div>
             ) : (
-              <div className="h-[260px] py-4">
+              <div className="h-[260px] py-4 bg-panel">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
