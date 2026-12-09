@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual Técnico y de Arquitectura — Apex Elite Motorsport</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        surface: '#0a0a0a',
+                        panel: '#121212',
+                        line: 'rgba(255,255,255,0.08)',
+                        'line-strong': 'rgba(255,255,255,0.15)',
+                        foreground: '#f0f0f0',
+                        muted: '#a0a0a0',
+                        faint: '#6b6b6b',
+                        accent: '#eab308',
+                        'accent-dim': 'rgba(234,179,8,0.15)',
+                        positive: '#22c55e',
+                        negative: '#ef4444',
+                        sky: '#38bdf8',
+                        emerald: '#34d399',
+                        amber: '#fbbf24',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            color-scheme: dark;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        @media print {
+            html { font-size: 11px; }
+            .no-print { display: none !important; }
+            section { break-inside: avoid; page-break-inside: avoid; }
+            body { background: white !important; color: #111 !important; }
+            .panel { background: #f8f8f8 !important; border-color: #ddd !important; }
+            .text-foreground { color: #111 !important; }
+            .text-muted { color: #444 !important; }
+            .text-faint { color: #666 !important; }
+            .border-line { border-color: #ddd !important; }
+            .bg-panel { background: #f8f8f8 !important; }
+            .bg-surface { background: white !important; }
+            .accent-text { color: #b45309 !important; }
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: #0a0a0a;
+            color: #f0f0f0;
+            line-height: 1.6;
+        }
+        .panel {
+            background: #121212;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+        }
+        .sidebar-link {
+            transition: all 0.2s ease;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            background: rgba(234,179,8,0.1);
+            border-left: 3px solid #eab308;
+            color: #eab308;
+        }
+        .code-block {
+            background: #080808;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 12px;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .badge-admin { background: rgba(234,179,8,0.2); color: #eab308; border: 1px solid rgba(234,179,8,0.3); }
+        .badge-recepcion { background: rgba(56,189,248,0.2); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); }
+        .badge-mecanico { background: rgba(52,211,153,0.2); color: #34d399; border: 1px solid rgba(52,211,153,0.3); }
+        .toc-link { transition: color 0.2s; }
+        .toc-link:hover { color: #eab308; }
+        .section-anchor { scroll-margin-top: 100px; }
+        mermaid { background: transparent !important; }
+        .mermaid svg { max-width: 100%; height: auto; }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -300px; top: 0; bottom: 0; z-index: 50; transition: left 0.3s; }
+            .sidebar.open { left: 0; }
+            .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 40; }
+            .overlay.open { display: block; }
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Mobile sidebar toggle -->
+    <button id="sidebarToggle" class="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-lg bg-panel border border-line text-foreground" aria-label="Abrir menú">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div id="overlay" class="overlay" aria-hidden="true"></div>
+
+    <div class="flex">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar w-72 lg:w-80 flex-shrink-0 border-r border-line bg-surface h-screen sticky top-0 overflow-y-auto p-6 space-y-2" role="navigation" aria-label="Tabla de contenidos">
+            <div class="flex items-center gap-3 mb-8 pb-6 border-b border-line">
+                <div class="w-10 h-10 rounded-xl bg-accent-dim flex items-center justify-center">
+                    <svg class="w-6 h-6 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold tracking-wider text-faint uppercase">Apex Elite Motorsport</p>
+                    <h2 class="text-lg font-bold text-foreground">Manual Técnico</h2>
+                </div>
+            </div>
+            <nav class="space-y-1" aria-label="Secciones del manual">
+                <a href="#portada" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="portada">
+                    <span class="w-5 text-center">0</span>
+                    <span>Portada</span>
+                </a>
+                <a href="#arquitectura" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="arquitectura">
+                    <span class="w-5 text-center">1</span>
+                    <span>Arquitectura del Sistema</span>
+                </a>
+                <a href="#base-datos" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="base-datos">
+                    <span class="w-5 text-center">2</span>
+                    <span>Base de Datos</span>
+                </a>
+                <a href="#seguridad" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="seguridad">
+                    <span class="w-5 text-center">3</span>
+                    <span>Seguridad y Roles</span>
+                </a>
+                <a href="#modulos" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="modulos">
+                    <span class="w-5 text-center">4</span>
+                    <span>Módulos del Sistema</span>
+                </a>
+                <a href="#reportes" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="reportes">
+                    <span class="w-5 text-center">5</span>
+                    <span>Generación de PDFs</span>
+                </a>
+                <a href="#anexos" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted" data-section="anexos">
+                    <span class="w-5 text-center">A</span>
+                    <span>Anexos</span>
+                </a>
+            </nav>
+            <div class="mt-10 pt-6 border-t border-line text-xs text-faint">
+                <p>Versión 1.0 · Diciembre 2026</p>
+                <p class="mt-1">Documento técnico interno</p>
+            </div>
+        </aside>
+
+        <!-- Main content -->
+        <main class="flex-1 min-w-0 p-6 lg:p-12 xl:p-16 max-w-5xl mx-auto w-full">
+            <!-- Portada -->
+            <section id="portada" class="section-anchor min-h-[70vh] flex flex-col items-center justify-center text-center space-y-8 mb-16">
+                <div class="w-24 h-24 rounded-2xl bg-accent-dim flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-14 h-14 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <h1 class="text-5xl lg:text-7xl font-bold tracking-tight text-foreground">Apex Elite Motorsport</h1>
+                <p class="text-xl lg:text-2xl text-muted max-w-2xl">Manual Técnico y de Arquitectura del Sistema</p>
+                <div class="flex flex-wrap items-center justify-center gap-4 mt-4 text-sm text-faint">
+                    <span class="badge badge-admin">Administrador</span>
+                    <span class="badge badge-recepcion">Recepción</span>
+                    <span class="badge badge-mecanico">Mecánico</span>
+                </div>
+                <div class="w-full max-w-md h-px bg-gradient-to-r from-transparent via-accent to-transparent mt-8"></div>
+                <dl class="grid grid-cols-2 gap-4 text-sm text-muted max-w-xl">
+                    <div><dt class="font-medium text-faint">Versión</dt><dd class="text-foreground">1.0</dd></div>
+                    <div><dt class="font-medium text-faint">Fecha</dt><dd class="text-foreground">Diciembre 2026</dd></div>
+                    <div><dt class="font-medium text-faint">Frontend</dt><dd class="text-foreground">React 19 + TypeScript + Vite</dd></div>
+                    <div><dt class="font-medium text-faint">Backend</dt><dd class="text-foreground">Python 3.12 + FastAPI</dd></div>
+                    <div><dt class="font-medium text-faint">Base de Datos</dt><dd class="text-foreground">PostgreSQL 16 (Aiven)</dd></div>
+                    <div><dt class="font-medium text-faint">Despliegue</dt><dd class="text-foreground">Vercel + Render</dd></div>
+                </dl>
+            </section>
+
+            <!-- Sección 1: Arquitectura -->
+            <section id="arquitectura" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 1</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Arquitectura del Sistema</h2>
+                    </div>
+                    <span class="badge badge-admin">Arquitectura 3 Capas</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <h3 class="text-lg font-semibold text-foreground">Visión General</h3>
+                    <p class="text-muted leading-relaxed">
+                        Apex Elite Motorsport sigue una <strong>arquitectura de tres capas</strong> desacoplada, donde cada capa se despliega independientemente y se comunica mediante contratos bien definidos (API REST + JWT). Esta separación garantiza escalabilidad, mantenibilidad y seguridad —critica dado que el sistema maneja datos de clientes VIP y figuras públicas.
+                    </p>
+
+                    <div class="mermaid-container panel p-6">
+                        <pre class="mermaid">
+flowchart TB
+    subgraph Cliente["🌐 Capa de Presentación (Cliente)"]
+        Browser["Navegador del Usuario"]
+        React["React 19 + TypeScript\nVite + Tailwind CSS"]
+        Browser --> React
+    end
+
+    subgraph FrontendDeploy["☁️ Vercel (Edge Network)"]
+        Static["Archivos Estáticos\nHTML, JS, CSS, Assets"]
+        SSR["Server-Side Rendering\n(Opcional)"]
+    end
+
+    subgraph Backend["⚙️ Capa de Lógica (API)"]
+        API["FastAPI + Python 3.12\nPydantic + SQLAlchemy"]
+        Auth["JWT Auth\nAccess + Refresh Tokens"]
+        Business["Reglas de Negocio\nValidaciones, Flujos, Cálculos"]
+        API --> Auth
+        API --> Business
+    end
+
+    subgraph BackendDeploy["☁️ Render (Servicio Web)"]
+        Container["Contenedor Docker\nGunicorn + Uvicorn Workers"]
+    end
+
+    subgraph Database["🗄️ Capa de Datos"]
+        PG["PostgreSQL 16 (Aiven)\nSSL + Connection Pooling"]
+        RLS["Row Level Security\nPolíticas por Rol"]
+        Triggers["40+ Triggers\nIntegridad + Auditoría"]
+        PG --> RLS
+        PG --> Triggers
+    end
+
+    React -->|HTTPS / REST + JWT| API
+    Static -.->|Sirve SPA| Browser
+    Container -->|Aloja| API
+    API -->|TCP + SSL\npsycopg3 / SQLAlchemy| PG
+
+    classDef client fill:#121212,stroke:#eab308,stroke-width:2,color:#f0f0f0;
+    classDef backend fill:#121212,stroke:#38bdf8,stroke-width:2,color:#f0f0f0;
+    classDef db fill:#121212,stroke:#34d399,stroke-width:2,color:#f0f0f0;
+    classDef deploy fill:#0a0a0a,stroke:#6b6b6b,stroke-dasharray: 5 5,color:#a0a0a0;
+
+    class Browser,React client;
+    class API,Auth,Business backend;
+    class PG,RLS,Triggers db;
+    class Static,SSR,Container deploy;
+                        </pre>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Flujo de Datos Completo</h3>
+                    <div class="space-y-3 text-sm text-muted">
+                        <div class="flex items-center gap-3 p-3 panel">
+                            <span class="w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center text-accent text-sm font-bold">1</span>
+                            <span>Usuario abre la app en el navegador → Vercel sirve el bundle React (SPA).</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 panel">
+                            <span class="w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center text-accent text-sm font-bold">2</span>
+                            <span>Login → Credenciales a <code>POST /auth/login</code> → FastAPI valida y devuelve <code>access_token</code> (JWT, 15 min) + <code>refresh_token</code> (HttpOnly cookie, 7 días).</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 panel">
+                            <span class="w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center text-accent text-sm font-bold">3</span>
+                            <span>Cada petición posterior incluye <code>Authorization: Bearer &lt;token&gt;</code>. FastAPI verifica firma, expiración y extrae <code>sub</code> (user_id) y <code>rol</code>.</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 panel">
+                            <span class="w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center text-accent text-sm font-bold">4</span>
+                            <span>FastAPI abre sesión SQLAlchemy → Ejecuta <code>SET LOCAL app.rol = '&lt;rol&gt;'</code> → PostgreSQL aplica políticas RLS automáticamente.</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 panel">
+                            <span class="w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center text-accent text-sm font-bold">5</span>
+                            <span>Respuesta JSON serializada con Pydantic → React actualiza UI (TanStack Query / SWR para cache).</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Stack Tecnológico Resumido</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-accent mb-2 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg> Frontend</h4>
+                            <ul class="text-sm text-muted space-y-1">
+                                <li>React 19 + TypeScript (strict mode)</li>
+                                <li>Vite 5 (HMP, build optimizado)</li>
+                                <li>Tailwind CSS 4 (tokens CSS nativos)</li>
+                                <li>React Router 7 (file-based routing)</li>
+                                <li>TanStack Query v5 (server state)</li>
+                                <li>Recharts (gráficas), Lucide React (iconos)</li>
+                                <li>date-fns, Zod (validación)</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-sky mb-2 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg> Backend</h4>
+                            <ul class="text-sm text-muted space-y-1">
+                                <li>Python 3.12 + FastAPI</li>
+                                <li>SQLAlchemy 2.0 (ORM async)</li>
+                                <li>Pydantic v2 (validación + serialización)</li>
+                                <li>python-jose (JWT), passlib (bcrypt)</li>
+                                <li>psycopg3 (driver PostgreSQL)</li>
+                                <li>pytest + httpx (testing)</li>
+                                <li>ReportLab (PDF), openpyxl (Excel)</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-emerald mb-2 flex items-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg> Base de Datos</h4>
+                            <ul class="text-sm text-muted space-y-1">
+                                <li>PostgreSQL 16 en Aiven (cloud managed)</li>
+                                <li>SSL obligatorio (certificados CA)</li>
+                                <li>Connection pooling (PgBouncer)</li>
+                                <li>Row Level Security (RLS) nativo</li>
+                                <li>40+ Triggers (auditoría, integridad, negocio)</li>
+                                <li>Funciones almacenadas (valor en custodia, roles)</li>
+                                <li>Backup automático + Point-in-time recovery</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección 2: Base de Datos -->
+            <section id="base-datos" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 2</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Base de Datos — El Corazón del Sistema</h2>
+                    </div>
+                    <span class="badge badge-recepcion">21 Tablas · 3FN</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <h3 class="text-lg font-semibold text-foreground">Modelo Entidad-Relación (3ra Forma Normal)</h3>
+                    <p class="text-muted">
+                        La base de datos contiene <strong>21 tablas</strong> diseñadas en tercera forma normal (3FN), eliminando redundancias y garantizando integridad referencial. Cada tabla tiene PK <code>BIGSERIAL</code>, claves foráneas con <code>ON DELETE RESTRICT</code> (nada se borra físicamente), y auditoría completa vía triggers.
+                    </p>
+
+                    <div class="mermaid-container panel p-6">
+                        <pre class="mermaid">
+erDiagram
+    CLIENTES ||--o{ VEHICULOS : "1:N"
+    CLIENTES ||--o{ ORDENES_SERVICIO : "1:N"
+    VEHICULOS ||--o{ ORDENES_SERVICIO : "1:N"
+    VEHICULOS ||--|| POLIZAS_SEGURO : "1:1"
+    ORDENES_SERVICIO ||--o{ DETALLE_ORDEN : "1:N"
+    ORDENES_SERVICIO ||--o{ PAGOS : "1:N"
+    PAGOS ||--|| FACTURAS : "1:1"
+    ORDENES_SERVICIO }|--o{ USUARIOS : "mecánico responsable"
+    USUARIOS }|--o{ ORDEN_MECANICOS : "participantes"
+    ORDENES_SERVICIO ||--o{ ORDEN_MECANICOS : "1:N"
+    REFACTIONES ||--o{ DETALLE_ORDEN : "piezas usadas"
+    PROVEEDORES ||--o{ REFACTIONES : "suministra"
+    ORDENES_SERVICIO ||--o{ HISTORIAL_ETAPAS : "auditoría"
+    CLIENTES }|--o{ BITACORA : "auditoría"
+    VEHICULOS }|--o{ BITACORA : "auditoría"
+    ORDENES_SERVICIO }|--o{ BITACORA : "auditoría"
+
+    CLIENTES {
+        bigint id PK
+        varchar nombre
+        varchar apellido_paterno
+        varchar apellido_materno
+        varchar rfc UK
+        varchar regimen_fiscal
+        char codigo_postal
+        varchar telefono
+        varchar email UK
+        boolean categoria_vip
+        timestamp fecha_registro
+        boolean activo
+    }
+    VEHICULOS {
+        bigint id PK
+        bigint cliente_id FK
+        varchar marca
+        varchar modelo
+        smallint anio
+        varchar numero_placa UK
+        varchar vin UK
+        varchar color
+        int kilometraje_actual
+        varchar estado
+        decimal valor_aproximado
+        boolean activo
+    }
+    ORDENES_SERVICIO {
+        bigint id PK
+        bigint cliente_id FK
+        bigint vehiculo_id FK
+        bigint mecanico_id FK
+        varchar etapa_actual
+        varchar estado
+        numeric total_general
+        timestamp fecha_creacion
+        timestamp fecha_cierre
+        varchar numero_orden UK
+    }
+    DETALLE_ORDEN {
+        bigint id PK
+        bigint orden_id FK
+        varchar concepto
+        text descripcion
+        int cantidad
+        numeric precio_unitario
+        numeric importe_total STORED
+    }
+    PAGOS {
+        bigint id PK
+        bigint orden_id FK
+        numeric monto
+        varchar tipo
+        varchar metodo_pago
+        timestamp fecha_pago
+        numeric saldo_pendiente
+        varchar comprobante_fiscal UK
+    }
+    FACTURAS {
+        bigint id PK
+        bigint pago_id FK UK
+        varchar serie
+        varchar folio UK
+        numeric total
+        timestamp fecha_expedicion
+        varchar status
+        varchar uuid_timbre UK
+    }
+    POLIZAS_SEGURO {
+        bigint id PK
+        bigint vehiculo_id FK
+        varchar numero_poliza UK
+        varchar compania_aseguradora
+        date fecha_inicio
+        date fecha_fin
+        numeric prima
+        boolean alerta_vencimiento STORED
+    }
+    USUARIOS {
+        bigint id PK
+        varchar nombre
+        varchar email UK
+        varchar password_hash
+        varchar rol
+        boolean activo
+    }
+    REFACTIONES {
+        bigint id PK
+        varchar nombre
+        varchar numero_parte
+        int stock_actual
+        int stock_minimo
+        numeric precio_venta
+        bigint proveedor_id FK
+        boolean activo
+    }
+    BITACORA {
+        bigint id PK
+        varchar tabla_afectada
+        bigint registro_id
+        varchar usuario_accion
+        varchar accion
+        text descripcion
+        timestamp created_at
+    }
+</pre>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Clasificación de Tablas</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+                                <tr>
+                                    <th class="px-4 py-3 font-semibold text-left">Categoría</th>
+                                    <th class="px-4 py-3 font-semibold text-left">Tablas</th>
+                                    <th class="px-4 py-3 font-semibold text-left">Propósito</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-line">
+                                <tr class="hover:bg-white/[0.02]">
+                                    <td class="px-4 py-3"><span class="badge badge-admin">Catálogos</span></td>
+                                    <td class="px-4 py-3 text-foreground"><code>usuarios</code>, <code>proveedores</code>, <code>refacciones</code>, <code>servicios</code>, <code>parametros</code></td>
+                                    <td class="px-4 py-3 text-muted">Datos maestros de referencia, baja volatilidad</td>
+                                </tr>
+                                <tr class="hover:bg-white/[0.02]">
+                                    <td class="px-4 py-3"><span class="badge badge-recepcion">Transaccionales</span></td>
+                                    <td class="px-4 py-3 text-foreground"><code>clientes</code>, <code>vehiculos</code>, <code>ordenes_servicio</code>, <code>detalle_orden</code>, <code>pagos</code>, <code>facturas</code>, <code>polizas_seguro</code>, <code>orden_mecanicos</code></td>
+                                    <td class="px-4 py-3 text-muted">Operación diaria del taller, alta escritura</td>
+                                </tr>
+                                <tr class="hover:bg-white/[0.02]">
+                                    <td class="px-4 py-3"><span class="badge badge-mecanico">Relación / Auditoría</span></td>
+                                    <td class="px-4 py-3 text-foreground"><code>bitacora</code>, <code>historial_etapas</code>, <code>tokens_revocados</code></td>
+                                    <td class="px-4 py-3 text-muted">Trazabilidad inmutable, solo INSERT</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Triggers (40+ Activos)</h3>
+                    <div class="space-y-3">
+                        <div class="panel p-4 border-l-4 border-accent">
+                            <h4 class="font-semibold text-accent mb-1">Auditoría Automática</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li><code>trg_bitacora_clientes</code> — Registra cambios en datos fiscales y categoría VIP</li>
+                                <li><code>trg_bitacora_ordenes</code> — INSERT/UPDATE/DELETE/CONVERSIÓN en órdenes</li>
+                                <li><code>trg_bitacora_pagos</code> — Cada movimiento de dinero con método y saldo</li>
+                                <li><code>trg_historial_etapas</code> — Cambio de etapa con timestamp y usuario</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4 border-l-4 border-sky">
+                            <h4 class="font-semibold text-sky mb-1">Automatización de Negocio</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li><code>trg_descuento_stock</code> — Descuenta refacciones al insertar detalle_orden; lanza excepción si stock insuficiente</li>
+                                <li><code>trg_actualizacion_estado</code> — Al pasar a 'Listo': setea <code>fecha_cierre</code> y dispara comprobante fiscal</li>
+                                <li><code>trg_alerta_poliza</code> — Cuando <code>alerta_vencimiento</code> pasa a TRUE (≤30 días), notifica al sistema de emails</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4 border-l-4 border-emerald">
+                            <h4 class="font-semibold text-emerald mb-1">Integridad y Validación</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li><code>trg_validar_fechas_poliza</code> — <code>fecha_fin > fecha_inicio</code> siempre</li>
+                                <li><code>trg_validar_montos_pago</code> — Monto positivo, saldo no excede total orden</li>
+                                <li><code>trg_bloquear_bitacora</code> — Bloquea UPDATE/DELETE en <code>bitacora</code> y <code>historial_etapas</code> (error <code>P0001</code>)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Funciones Almacenadas Clave</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2"><code>fn_valor_en_custodia()</code> → numeric(12,2)</h4>
+                            <p class="text-sm text-muted mb-3">Suma el <code>valor_aproximado</code> de vehículos con órdenes activas en etapas <code>Diagnostico</code>, <code>Reparacion</code> o <code>Listo</code>. Usado por seguros y dirección para valuación patrimonial.</p>
+                            <div class="code-block p-3 text-xs text-muted overflow-x-auto">
+SELECT fn_valor_en_custodia();
+-- Retorna: 12500000.00 (ejemplo)
+                            </div>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2"><code>fn_rol_permite_confidencial(rol varchar)</code> → boolean</h4>
+                            <p class="text-sm text-muted mb-3">Valida si un rol puede ver datos confidenciales (precios, nombres completos, montos). Retorna TRUE solo para <code>Administrador</code>.</p>
+                            <div class="code-block p-3 text-xs text-muted overflow-x-auto">
+SELECT fn_rol_permite_confidencial('Mecanico'); -- false
+SELECT fn_rol_permite_confidencial('Administrador'); -- true
+                            </div>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2"><code>sp_calcular_total_orden(orden_id bigint)</code> → void</h4>
+                            <p class="text-sm text-muted mb-3">Procedimiento que recalcula <code>total_general</code> sumando <code>importe_total</code> de <code>detalle_orden</code>, aplica descuentos por categoría y actualiza IVA 16%.</p>
+                            <div class="code-block p-3 text-xs text-muted overflow-x-auto">
+CALL sp_calcular_total_orden(42);
+-- Actualiza ordenes_servicio.total_general
+                            </div>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2"><code>v_horas_por_mecanico_mes</code> (Vista)</h4>
+                            <p class="text-sm text-muted mb-3">Agrega horas trabajadas por mecánico/mes desde <code>historial_etapas</code> (diferencia entre timestamps de etapa <code>Reparacion</code>).</p>
+                            <div class="code-block p-3 text-xs text-muted overflow-x-auto">
+SELECT * FROM v_horas_por_mecanico_mes
+WHERE mes = '2026-12';
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Ingeniería Inversa con SQLAlchemy</h3>
+                    <div class="panel p-4 space-y-3 text-sm text-muted">
+                        <p>Los modelos ORM se generaron/refinaron mediante <strong>reflexión automática</strong> sobre la base de datos existente en Aiven:</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+# backend/models/__init__.py (fragmento)
+from sqlalchemy import inspect, MetaData
+from sqlalchemy.ext.automap import automap_base
+
+metadata = MetaData()
+metadata.reflect(bind=engine, schema='public')
+
+Base = automap_base(metadata=metadata)
+Base.prepare()
+
+# Acceso a tablas reflejadas
+Clientes = Base.classes.clientes
+Vehiculos = Base.classes.vehiculos
+OrdenesServicio = Base.classes.ordenes_servicio
+# ... etc.
+                        </div>
+                        <p>Ventajas: <strong>sincronía garantizada</strong> con esquema real, tipos PostgreSQL nativos (<code>NUMERIC</code>, <code>TIMESTAMP</code>, <code>ENUM</code>), constraints y índices preservados. Las clases se extienden con <code>hybrid_property</code> y métodos de negocio sin tocar la definición de columnas.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección 3: Seguridad y Roles -->
+            <section id="seguridad" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 3</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Seguridad y Roles</h2>
+                    </div>
+                    <span class="badge badge-mecanico">JWT + RLS</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <h3 class="text-lg font-semibold text-foreground">Autenticación JWT (Access + Refresh)</h3>
+                    <div class="space-y-3 text-sm text-muted">
+                        <div class="panel p-3"><strong class="text-foreground">Access Token</strong> — JWT firmado RS256, 15 min, <code>sub=user_id</code>, <code>rol</code>, <code>mecanico_id</code> (opcional). En header <code>Authorization: Bearer</code>.</div>
+                        <div class="panel p-3"><strong class="text-foreground">Refresh Token</strong> — HttpOnly Secure SameSite=Strict cookie, 7 días, rotación automática. Endpoint <code>POST /auth/refresh</code>.</div>
+                        <div class="panel p-3"><strong class="text-foreground">Logout</strong> — Invalida refresh token en BD (<code>tokens_revocados</code>) y borra cookie. Access token expira solo.</div>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Matriz de Permisos por Rol</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+                                <tr>
+                                    <th class="px-4 py-3 font-semibold text-left">Acción / Recurso</th>
+                                    <th class="px-4 py-3 font-semibold text-center"><span class="badge badge-admin">Gabriel<br>Administrador</span></th>
+                                    <th class="px-4 py-3 font-semibold text-center"><span class="badge badge-recepcion">Ana<br>Recepción</span></th>
+                                    <th class="px-4 py-3 font-semibold text-center"><span class="badge badge-mecanico">Luis<br>Mecánico</span></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-line">
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Ver todos los clientes</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">Solo asignados</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Crear/editar clientes</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">✗</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Ver datos confidenciales (RFC, precios)</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">Solo nombre/teléfono</td><td class="px-4 py-3 text-center text-negative">✗ (enmascarado)</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Crear órdenes de servicio</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">✗</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Avanzar etapa de orden</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">✗</td><td class="px-4 py-3 text-center text-positive">✓ (solo sus órdenes)</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Registrar diagnóstico/refacciones</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">✗</td><td class="px-4 py-3 text-center text-positive">✓</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Gestión de inventario</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">Solo lectura</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Pagos y facturación</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-positive">Ver totales</td><td class="px-4 py-3 text-center text-negative">✗</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Reportes y Dashboard Premium</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">✗</td><td class="px-4 py-3 text-center text-negative">✗</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Administración de usuarios</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">✗</td><td class="px-4 py-3 text-center text-negative">✗</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3">Auditoría (bitácora)</td><td class="px-4 py-3 text-center text-positive">✓</td><td class="px-4 py-3 text-center text-negative">Solo lectura</td><td class="px-4 py-3 text-center text-negative">✗</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Row Level Security (RLS) en PostgreSQL</h3>
+                    <div class="panel p-4 space-y-3 text-sm text-muted">
+                        <p>Las políticas se evalúan <strong>en el motor de base de datos</strong> antes de devolver filas. FastAPI ejecuta <code>SET LOCAL app.rol = '&lt;rol&gt;'</code> al abrir la transacción.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+-- Ejemplo: Política para Mecánico en ordenes_servicio
+CREATE POLICY mecanico_policy ON ordenes_servicio
+    USING (mecanico_id = current_setting('app.mecanico_id')::bigint)
+    WITH CHECK (mecanico_id = current_setting('app.mecanico_id')::bigint);
+
+-- Política para ocultar columnas confidenciales
+CREATE POLICY confidencialidad_clientes ON clientes
+    USING (
+        CASE
+            WHEN current_setting('app.rol') = 'Administrador' THEN true
+            WHEN current_setting('app.rol') = 'Recepcion' THEN true
+            WHEN current_setting('app.rol') = 'Mecanico' THEN NOT confidencial
+            ELSE false
+        END
+    );
+                        </div>
+                        <p>Resultado: un <code>SELECT * FROM clientes</code> ejecutado por el mecánico <strong>nunca ve</code> columnas <code>rfc</code>, <code>razon_social</code>, <code>descuento_mano_obra</code> de clientes confidenciales —la base de datos devuelve NULL en esas columnas.</p>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Enmascaramiento en Frontend (Defensa en Profundidad)</h3>
+                    <div class="panel p-4 space-y-3 text-sm text-muted">
+                        <p>Además de RLS, el frontend aplica <code>esMecanico</code> y <code>cliente.confidencial</code> para ocultar UI sensible:</p>
+                        <ul class="space-y-1 ml-4 list-disc">
+                            <li>En <code>ClienteDetalle</code>: RFC, razón social, descuentos → <span class="text-faint">"Oculto para tu rol"</span></li>
+                            <li>En <code>OrdenesServicio</code>: Total general → <span class="text-faint">"No visible"</span> si <code>total === null</code></li>
+                            <li>En <code>NuevaOrden</code>: Selector de vehículos muestra solo placas/modelo, sin precios ni datos fiscales</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección 4: Módulos -->
+            <section id="modulos" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 4</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Módulos del Sistema — Guía de Uso</h2>
+                    </div>
+                    <span class="badge badge-admin">5 Módulos Principales</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-8">
+                    <!-- Dashboard -->
+                    <div class="border-l-4 border-accent pl-6 space-y-4">
+                        <h3 class="text-xl font-semibold text-foreground flex items-center gap-2"><svg class="w-6 h-6 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg> Dashboard</h3>
+                        <p class="text-muted">Vista principal con KPIs en tiempo real, gráficas interactivas y alertas.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="panel p-4">
+                                <h4 class="font-semibold text-accent mb-2">KPIs (Tarjetas)</h4>
+                                <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                    <li>Autos en taller (Recibido, Diagnóstico, Reparación)</li>
+                                    <li>Listos para entrega</li>
+                                    <li>Órdenes registradas (visibles por rol)</li>
+                                    <li>Clientes activos + VIP count</li>
+                                    <li>Vehículos registrados</li>
+                                    <li>Refacciones por reponer (solo Admin/Recepción)</li>
+                                </ul>
+                            </div>
+                            <div class="panel p-4">
+                                <h4 class="font-semibold text-accent mb-2">Gráficas</h4>
+                                <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                    <li>Área: Órdenes por mes (últimos 12 meses)</li>
+                                    <li>Pastel: Distribución por etapa actual</li>
+                                    <li>Barras: Órdenes por etapa con %</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-accent mb-2">Alertas Automáticas</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Órdenes ≥ 5 días en taller (ámbar)</li>
+                                <li>Listas para entrega (info)</li>
+                                <li>Stock crítico ≤ 0 (crítico), stock bajo (alerta)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Clientes -->
+                    <div class="border-l-4 border-sky pl-6 space-y-4">
+                        <h3 class="text-xl font-semibold text-foreground flex items-center gap-2"><svg class="w-6 h-6 text-sky" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg> Clientes</h3>
+                        <p class="text-muted">Directorio único por cliente con contador de vehículos y ficha completa.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="panel p-4">
+                                <h4 class="font-semibold text-sky mb-2">Lista (<code>/clientes</code>)</h4>
+                                <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                    <li>Un registro por cliente (agrupa vehículos)</li>
+                                    <li>Columna "Vehículos" con badge (ej. "2 Autos")</li>
+                                    <li>Filtros: búsqueda (nombre/email/tel), categoría VIP/Regular, inactivos</li>
+                                    <li>Acciones: Ver detalle, Nuevo cliente (Admin/Recepción)</li>
+                                </ul>
+                            </div>
+                            <div class="panel p-4">
+                                <h4 class="font-semibold text-sky mb-2">Detalle (<code>/clientes/:id</code>)</h4>
+                                <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                    <li>Contacto: teléfonos, email, dirección, asistente</li>
+                                    <li>Clasificación: Categoría, descuento mano de obra, pagos parciales, confidencialidad</li>
+                                    <li>Datos fiscales: RFC, código postal, razón social, régimen</li>
+                                    <li>Notas internas (solo Admin/Recepción)</li>
+                                    <li>Tabla de vehículos con <strong>Órdenes activas</strong> (ámbar) e <strong>Historial</strong> (verde)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Vehículos -->
+                    <div class="border-l-4 border-emerald pl-6 space-y-4">
+                        <h3 class="text-xl font-semibold text-foreground flex items-center gap-2"><svg class="w-6 h-6 text-emerald" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM12 2a2 2 0 00-2 2c0 1.2.8 2.4 1.12 2.82.14.18.16.45.07.64l-1.82 1.82A6.5 6.5 0 002 12c0 3.57 2.9 6.45 6.45 6.45a6.5 6.5 0 001.79-.43l1.82 1.82c-.18.19-.45.17-.64.07C8.6 21.2 7.48 20 7.48 18.8a2 2 0 01.52-1.38 17.47 17.47 0 004.08-8.12c.49-.88.24-2-.86-2.19a17.47 17.47 0 00-5.03-1.13c-1.07 0-2.07.26-2.95.72A2 2 0 002 12c0 3.57 2.9 6.45 6.45 6.45 1.85 0 3.55-.67 4.85-1.82"/></svg> Vehículos</h3>
+                        <p class="text-muted">Flota registrada con badges de color por marca premium.</p>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-emerald mb-2">Tabla (<code>/vehiculos</code>)</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Columnas: Placas, Marca (badge color + ícono), Modelo, Dueño, Año, Acciones</li>
+                                <li>Badges por marca: <span class="badge" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.3)">Aston Martin</span> <span class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;border-color:rgba(239,68,68,0.3)">Ferrari</span> <span class="badge" style="background:rgba(249,115,22,0.2);color:#f97316;border-color:rgba(249,115,22,0.3)">McLaren</span> <span class="badge" style="background:rgba(59,130,246,0.2);color:#3b82f6;border-color:rgba(59,130,246,0.3)">BMW</span> <span class="badge" style="background:rgba(113,113,113,0.2);color:#71717a;border-color:rgba(113,113,113,0.3)">Otras</span></li>
+                                <li>Búsqueda global: placas, marca, modelo, VIN, dueño</li>
+                                <li>Editar: modal con ficha técnica completa (kilometraje, color, valor aproximado)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Órdenes de Servicio -->
+                    <div class="border-l-4 border-amber pl-6 space-y-4">
+                        <h3 class="text-xl font-semibold text-foreground flex items-center gap-2"><svg class="w-6 h-6 text-amber" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg> Órdenes de Servicio</h3>
+                        <p class="text-muted">Flujo completo de 4 etapas con avance de mecánico y autorizaciones.</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="panel p-4">
+                                <h4 class="font-semibold text-amber mb-2">Crear Orden (<code>/ordenes/nuevo</code>)</h4>
+                                <ol class="text-sm text-muted space-y-1 ml-4 list-decimal">
+                                    <li>Seleccionar cliente → filtra sus vehículos</li>
+                                    <li>Seleccionar vehículo (placas, marca, modelo, año)</li>
+                                    <li>Describir falla reportada (opcional, 2000 chars)</li>
+                                    <li>Registrar → Orden nace en estado <strong>Recibido</strong></li>
+                                </ol>
+                            </div>
+                            <div class="panel p-4">
+                                <h4 class="font-semibold text-amber mb-2">Flujo de Etapas (4 + 2 terminales)</h4>
+                                <div class="flex flex-wrap items-center gap-2 text-xs">
+                                    <span class="badge" style="background:rgba(234,179,8,0.2);color:#eab308;border-color:rgba(234,179,8,0.3)">Recibido</span>
+                                    <span class="text-faint">→</span>
+                                    <span class="badge" style="background:rgba(249,115,22,0.2);color:#f97316;border-color:rgba(249,115,22,0.3)">Diagnóstico</span>
+                                    <span class="text-faint">→</span>
+                                    <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;border-color:rgba(168,85,247,0.3)">Reparación</span>
+                                    <span class="text-faint">→</span>
+                                    <span class="badge" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.3)">Listo</span>
+                                    <span class="text-faint">→</span>
+                                    <span class="badge" style="background:rgba(82,82,91,0.2);color:#52525b;border-color:rgba(82,82,91,0.3)">Entregado</span>
+                                </div>
+                                <p class="text-sm text-muted mt-2"><strong>Cancelado</strong> (rojo) puede ocurrir en cualquier momento (solo Admin).</p>
+                            </div>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-amber mb-2">Avance de Mecánico (<code>/ordenes/:id</code> → "Registrar Avance")</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Diagnóstico técnico (texto libre)</li>
+                                <li>Refacciones usadas: selector con stock en tiempo real (descuenta al guardar)</li>
+                                <li>Mano de obra: descripción + horas + precio unitario</li>
+                                <li>Autorización requerida si monto > umbral configurado</li>
+                                <li>Al guardar: recalcula totales, aplica IVA 16%, descuenta inventario, audita</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Inventario -->
+                    <div class="border-l-4 border-sky pl-6 space-y-4">
+                        <h3 class="text-xl font-semibold text-foreground flex items-center gap-2"><svg class="w-6 h-6 text-sky" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg> Inventario</h3>
+                        <p class="text-muted">Gestión de refacciones, proveedores, compras y alertas de stock.</p>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-sky mb-2">Funcionalidades</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Catálogo de refacciones: nombre, número de parte, stock actual/mínimo, precio venta</li>
+                                <li>Proveedores internacionales: datos fiscales, condiciones de pago, contacto</li>
+                                <li>Registrar compra: selecciona proveedor, líneas de refacción, calcula total + IVA</li>
+                                <li>Surtir inventario: entrada de stock con trazabilidad (lote, fecha caducidad)</li>
+                                <li>Alertas: badge "Crítico" (stock ≤ 0), "Alerta" (stock ≤ mínimo), "OK"</li>
+                                <li>Trigger <code>trg_descuento_stock</code> impide usar más de lo disponible</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sección 5: Reportes y PDFs -->
+            <section id="reportes" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 5</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Generación de PDFs y Reportes</h2>
+                    </div>
+                    <span class="badge badge-recepcion">ReportLab + Python</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <h3 class="text-lg font-semibold text-foreground">Arquitectura de Generación</h3>
+                    <p class="text-muted">
+                        Los PDFs se generan <strong>100% en el backend (Python)</strong> usando <strong>ReportLab</strong>, lo que garantiza consistencia visual, fuentes embebidas y renderizado servidor-side sin depender del navegador del cliente.
+                    </p>
+
+                    <div class="mermaid-container panel p-6">
+                        <pre class="mermaid">
+flowchart LR
+    User["Usuario\n(clic 'Exportar PDF')"]
+    Frontend["React\nTanStack Query"]
+    API["FastAPI\nPOST /reportes/orden/:id/pdf"]
+    Service["ReportService\nPython + ReportLab"]
+    Canvas["Canvas ReportLab\nDibujo programático"]
+    Fonts["Fuentes embebidas\nDejaVu Sans / Roboto"]
+    Assets["Assets estáticos\nLogo, watermarks"]
+    PDF["PDF Bytes\napplication/pdf"]
+    Response["StreamingResponse\nContent-Disposition: attachment"]
+
+    User --> Frontend
+    Frontend -->|HTTPS + JWT| API
+    API --> Service
+    Service --> Canvas
+    Canvas --> Fonts
+    Canvas --> Assets
+    Canvas --> PDF
+    PDF --> Response
+    Response --> Frontend
+    Frontend -->|Blob + URL.createObjectURL| User
+
+    classDef user fill:#121212,stroke:#eab308,color:#f0f0f0;
+    classDef fe fill:#121212,stroke:#38bdf8,color:#f0f0f0;
+    classDef be fill:#121212,stroke:#34d399,color:#f0f0f0;
+    classDef pdf fill:#121212,stroke:#f97316,color:#f0f0f0;
+
+    class User user;
+    class Frontend fe;
+    class API,Service,Canvas,Fonts,Assets be;
+    class PDF,Response pdf;
+</pre>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Tipos de PDF Generados</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">1. Orden de Servicio (Cliente)</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Header: Logo Apex, datos del taller, número de orden</li>
+                                <li>Cliente: Nombre, RFC, dirección, teléfonos</li>
+                                <li>Vehículo: Placas, marca, modelo, año, color, VIN, km, valor aprox.</li>
+                                <li>Detalle: Concepto | Descripción | Cant. | P. Unit. | Importe</li>
+                                <li>Totales: Subtotal, IVA 16%, Total</li>
+                                <li>Firma: Cliente + Mecánico responsable</li>
+                                <li>Pie: Términos y condiciones, aviso de privacidad</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">2. Guion de Entrevista / Auditoría</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Metadata: Fecha, entrevistador, rol, cliente</li>
+                                <li>Secciones: Identificación, Necesidades, Expectativas, Riesgos</li>
+                                <li>Checklist de cumplimiento (regulatorio, seguridad, calidad)</li>
+                                <li>Firmas digitales (hash SHA-256 del contenido)</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">3. Reporte de Inventario</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Stock actual vs mínimo por refacción</li>
+                                <li>Valor total de inventario (precio venta × stock)</li>
+                                <li>Refacciones críticas / en alerta</li>
+                                <li>Compras pendientes (proveedor, ETA)</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">4. Reporte Financiero (Admin)</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Ingresos por mes / mecánico / categoría</li>
+                                <li>Órdenes pagadas vs pendientes</li>
+                                <li>Desglose IVA 16% (base, impuesto, total)</li>
+                                <li>Gráficas embebidas (ReportLab Drawing)</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Código Clave — ReportLab Service</h3>
+                    <div class="code-block p-4 text-xs overflow-x-auto">
+# backend/services/reportes.py (extracto)
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.units import mm, cm
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_RIGHT, TA_LEFT
+from io import BytesIO
+
+def generar_pdf_orden(orden: OrdenDetalle) -> bytes:
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=15*mm, bottomMargin=15*mm)
+    styles = getSampleStyleSheet()
+    story = []
+
+    # --- Logo + Header ---
+    logo = Image('assets/logo.png', width=4*cm, height=2*cm)
+    header_data = [[logo, Paragraph('<b>APEX ELITE MOTORSPORT</b><br/>Orden de Servicio', styles['Normal'])]]
+    story.append(Table(header_data, colWidths=[5*cm, 12*cm], style=TableStyle([
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('ALIGN', (0,0), (0,0), 'CENTER'),
+    ])))
+    story.append(Spacer(1, 6*mm))
+
+    # --- Datos Orden ---
+    orden_info = [
+        ['Nº Orden:', orden.numero_orden, 'Fecha:', orden.fecha_creacion.strftime('%d/%m/%Y')],
+        ['Cliente:', orden.cliente_nombre, 'RFC:', orden.cliente_rfc or '—'],
+        ['Vehículo:', f'{orden.vehiculo_marca} {orden.vehiculo_modelo}', 'Placas:', orden.vehiculo_placas],
+        ['Etapa:', orden.etapa_actual, 'Mecánico:', orden.mecanico_nombre or '—'],
+    ]
+    story.append(Table(orden_info, colWidths=[3*cm, 6*cm, 3*cm, 6*cm], style=TableStyle([
+        ('FONTNAME', (0,0), (-1,-1), 'Helvetica'),
+        ('FONTSIZE', (0,0), (-1,-1), 9),
+        ('TEXTCOLOR', (0,0), (0,-1), colors.grey),
+        ('TEXTCOLOR', (2,0), (2,-1), colors.grey),
+    ])))
+    story.append(Spacer(1, 4*mm))
+
+    # --- Detalle (Tabla principal) ---
+    detalle_data = [['Concepto', 'Descripción', 'Cant.', 'P. Unit.', 'Importe']]
+    for linea in orden.lineas:
+        detalle_data.append([
+            linea.tipo, linea.descripcion,
+            str(linea.cantidad),
+            f'${linea.precio_unitario:,.2f}',
+            f'${linea.importe:,.2f}',
+        ])
+    # Totales
+    detalle_data.append(['', '', '', 'Subtotal:', f'${orden.subtotal:,.2f}'])
+    detalle_data.append(['', '', '', 'IVA (16%):', f'${orden.iva:,.2f}'])
+    detalle_data.append(['', '', '', '<b>TOTAL:</b>', f'<b>${orden.total:,.2f}</b>'])
+
+    t = Table(detalle_data, colWidths=[2.5*cm, 7*cm, 1.5*cm, 2.5*cm, 2.5*cm])
+    t.setStyle(TableStyle([
+        ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#121212')),
+        ('TEXTCOLOR', (0,0), (-1,0), colors.white),
+        ('FONTNAME', (0,0), (-1,0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0,0), (-1,-1), 8),
+        ('GRID', (0,0), (-1,-2), 0.5, colors.HexColor('#333')),
+        ('LINEBELOW', (0,-3), (-1,-3), 1.5, colors.HexColor('#eab308')),
+        ('BACKGROUND', (0,-3), (-1,-1), colors.HexColor('#1a1a1a')),
+        ('ALIGN', (2,1), (-1,-1), 'RIGHT'),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+    ]))
+    story.append(t)
+    story.append(Spacer(1, 8*mm))
+
+    # --- Firmas ---
+    firmas = [['_' * 30, '_' * 30], ['Cliente', 'Mecánico Responsable']]
+    story.append(Table(firmas, colWidths=[9*cm, 9*cm], style=TableStyle([
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('FONTSIZE', (0,0), (-1,-1), 9),
+        ('TOPPADDING', (0,0), (-1,-1), 20),
+    ])))
+
+    doc.build(story)
+    return buffer.getvalue()
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Librerías Utilizadas</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">ReportLab</h4>
+                            <ul class="text-sm text-muted space-y-1">
+                                <li><code>platypus</code> — Flowables (Table, Paragraph, Spacer)</li>
+                                <li><code>pdfbase</code> — Registro de fuentes TTF (DejaVu Sans)</li>
+                                <li><code>graphics</code> — Charts/gráficas vectoriales embebidas</li>
+                                <li><code>lib.units</code> — mm, cm, inch para layout preciso</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">Fuentes</h4>
+                            <ul class="text-sm text-muted space-y-1">
+                                <li>DejaVu Sans (UTF-8 completo, embebida)</li>
+                                <li>Roboto Mono (tablas numéricas)</li>
+                                <li>Registradas via <code>pdfmetrics.registerFont()</code></li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">Entrega</h4>
+                            <ul class="text-sm text-muted space-y-1">
+                                <li><code>StreamingResponse</code> (FastAPI)</li>
+                                <li><code>Content-Disposition: attachment</code></li>
+                                <li>Frontend: <code>blob → URL.createObjectURL → window.open</code></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Anexos -->
+            <section id="anexos" class="section-anchor space-y-8">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Anexo</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Anexos y Referencias</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(113,113,113,0.2);color:#71717a;border-color:rgba(113,113,113,0.3)">Referencia</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <h3 class="text-lg font-semibold text-foreground">Estructura del Proyecto</h3>
+                    <div class="code-block p-4 text-xs overflow-x-auto">
+apex-elite-motorsport/
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/endpoints/     # Routers FastAPI
+│   │   ├── models/               # SQLAlchemy (reflejados + extendidos)
+│   │   ├── schemas/              # Pydantic v2 (request/response)
+│   │   ├── services/             # Lógica de negocio + ReportLab
+│   │   ├── core/                 # Config, security, database
+│   │   └── main.py               # App factory
+│   ├── scripts/                  # poblar_datos.py, migraciones
+│   ├── tests/                    # pytest + httpx
+│   └── Dockerfile
+├── frontend/
+│   ├── src/
+│   │   ├── components/           # UI reutilizable (Panel, Boton, etc.)
+│   │   ├── pages/                # Vistas por ruta (Dashboard, Clientes, etc.)
+│   │   ├── services/             # API client (Axios + interceptors)
+│   │   ├── context/              # AuthContext, ThemeContext
+│   │   ├── types/                # TypeScript interfaces
+│   │   └── lib/                  # Utilidades (formato, fechas)
+│   ├── index.css                 # Tokens CSS (Tailwind 4)
+│   └── package.json
+├── sql/                          # Scripts DDL por bloques
+├── docs/
+│   ├── requisitos.md
+│   ├── erd.md                    # Diagrama Mermaid
+│   ├── documentacion_*.md        # 4 manuales generados
+│   └── presentacion-final/       # ESTE MANUAL
+└── README.md
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Endpoints Principales (API v1)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-white/[0.02] text-[10px] tracking-[0.14em] text-faint uppercase">
+                                <tr>
+                                    <th class="px-4 py-3 font-semibold text-left">Método</th>
+                                    <th class="px-4 py-3 font-semibold text-left">Ruta</th>
+                                    <th class="px-4 py-3 font-semibold text-left">Descripción</th>
+                                    <th class="px-4 py-3 font-semibold text-left">Roles</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-line">
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>POST</code></td><td class="px-4 py-3 font-mono">/auth/login</td><td class="px-4 py-3">Login + JWT</td><td class="px-4 py-3">Público</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>POST</code></td><td class="px-4 py-3 font-mono">/auth/refresh</td><td class="px-4 py-3">Renovar access token</td><td class="px-4 py-3">Autenticado</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>GET</code></td><td class="px-4 py-3 font-mono">/clientes</td><td class="px-4 py-3">Listar con filtros</td><td class="px-4 py-3">Admin, Recepción, Mecánico*</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>GET</code></td><td class="px-4 py-3 font-mono">/clientes/{id}</td><td class="px-4 py-3">Ficha completa + vehículos + órdenes</td><td class="px-4 py-3">Admin, Recepción, Mecánico*</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>POST</code></td><td class="px-4 py-3 font-mono">/clientes</td><td class="px-4 py-3">Crear cliente</td><td class="px-4 py-3">Admin, Recepción</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>GET</code></td><td class="px-4 py-3 font-mono">/vehiculos</td><td class="px-4 py-3">Listar flota</td><td class="px-4 py-3">Todos</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>POST</code></td><td class="px-4 py-3 font-mono">/ordenes</td><td class="px-4 py-3">Crear orden (estado Recibido)</td><td class="px-4 py-3">Admin, Recepción</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>GET</code></td><td class="px-4 py-3 font-mono">/ordenes</td><td class="px-4 py-3">Listar con filtros (estado, cliente, mecánico)</td><td class="px-4 py-3">Según rol</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>POST</code></td><td class="px-4 py-3 font-mono">/ordenes/{id}/registrar-avance</td><td class="px-4 py-3">Diagnóstico + refacciones + mano de obra</td><td class="px-4 py-3">Admin, Mecánico</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>POST</code></td><td class="px-4 py-3 font-mono">/ordenes/{id}/avanzar-etapa</td><td class="px-4 py-3">Siguiente etapa</td><td class="px-4 py-3">Admin, Mecánico</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>GET</code></td><td class="px-4 py-3 font-mono">/reportes/orden/{id}/pdf</td><td class="px-4 py-3">PDF orden de servicio</td><td class="px-4 py-3">Admin, Recepción</td></tr>
+                                <tr class="hover:bg-white/[0.02]"><td class="px-4 py-3"><code>GET</code></td><td class="px-4 py-3 font-mono">/dashboard/premium</td><td class="px-4 py-3">KPIs + gráficas admin</td><td class="px-4 py-3">Admin</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Variables de Entorno Críticas</h3>
+                    <div class="code-block p-4 text-xs overflow-x-auto">
+# Backend (.env en Render)
+DATABASE_URL=postgresql+psycopg://user:pass@host:port/db?sslmode=require
+JWT_SECRET_KEY=<base64-encoded-256-bit>
+JWT_ALGORITHM=RS256
+JWT_ACCESS_TOKEN_EXPIRE_MINUTES=15
+JWT_REFRESH_TOKEN_EXPIRE_DAYS=7
+CORS_ORIGINS=https://apex-elite.vercel.app
+SMTP_HOST=smtp.sendgrid.net
+SMTP_PORT=587
+SMTP_USER=apikey
+SMTP_PASSWORD=<sendgrid-key>
+
+# Frontend (Vercel Environment Variables)
+VITE_API_URL=https://apex-elite-api.onrender.com
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Comandos Útiles</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">Backend</h4>
+                            <div class="code-block p-3 text-xs overflow-x-auto">
+# Desarrollo
+uvicorn app.main:app --reload --port 8000
+
+# Tests
+pytest -v --cov=app
+
+# Poblar BD demo
+python scripts/poblar_datos.py
+
+# Migraciones (si usas Alembic)
+alembic revision --autogenerate -m "msg"
+alembic upgrade head
+
+# Docker
+docker build -t apex-backend .
+docker run -p 8000:8000 --env-file .env apex-backend
+                            </div>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-foreground mb-2">Frontend</h4>
+                            <div class="code-block p-3 text-xs overflow-x-auto">
+# Desarrollo
+npm run dev
+
+# Build producción
+npm run build
+
+# Preview build
+npm run preview
+
+# Lint + TypeCheck
+npm run lint
+npx tsc --noEmit
+
+# E2E tests
+npm run e2e
+
+# Docker
+docker build -t apex-frontend .
+docker run -p 5173:5173 apex-frontend
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Referencias Bibliográficas</h3>
+                    <ul class="text-sm text-muted space-y-2 ml-4 list-disc">
+                        <li>PostgreSQL 16 Documentation — <a href="https://www.postgresql.org/docs/16/" class="text-sky underline" target="_blank">Row Level Security</a></li>
+                        <li>FastAPI Documentation — <a href="https://fastapi.tiangolo.com/" class="text-sky underline" target="_blank">Security (JWT, OAuth2)</a></li>
+                        <li>ReportLab User Guide — <a href="https://www.reportlab.com/docs/reportlab-userguide.pdf" class="text-sky underline" target="_blank">PDF Generation</a></li>
+                        <li>React 19 + TypeScript — <a href="https://react.dev/learn/typescript" class="text-sky underline" target="_blank">TypeScript Integration</a></li>
+                        <li>Tailwind CSS v4 — <a href="https://tailwindcss.com/docs" class="text-sky underline" target="_blank">CSS-first Configuration</a></li>
+                        <li>Mermaid.js — <a href="https://mermaid.js.org/" class="text-sky underline" target="_blank">Diagrams as Code</a></li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Footer -->
+            <footer class="mt-16 pt-8 border-t border-line text-center text-sm text-faint">
+                <p>Apex Elite Motorsport — Manual Técnico v1.0</p>
+                <p class="mt-1">Generado automáticamente desde <code>docs/presentacion-final/manual-tecnico.html</code></p>
+                <p class="mt-2">© 2026 — Documento interno confidencial</p>
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        // Inicializar Mermaid
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'dark',
+            themeVariables: {
+                primaryColor: '#121212',
+                primaryTextColor: '#f0f0f0',
+                primaryBorderColor: '#eab308',
+                lineColor: '#a0a0a0',
+                secondaryColor: '#1a1a1a',
+                tertiaryColor: '#0a0a0a',
+                background: 'transparent',
+                mainBkg: 'transparent',
+                secondBkg: '#121212',
+                tertiaryBkg: '#1a1a1a',
+                nodeTextColor: '#f0f0f0',
+                edgeLabelBackground: '#121212',
+                clusterBkg: '#121212',
+                clusterBorder: '#333',
+                fontFamily: 'Inter',
+                fontSize: '13px',
+            },
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis',
+            },
+            securityLevel: 'loose',
+        });
+
+        // Sidebar toggle mobile
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+        const toggle = document.getElementById('sidebarToggle');
+
+        toggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('open');
+            toggle.setAttribute('aria-expanded', sidebar.classList.contains('open'));
+        });
+
+        overlay.addEventListener('click', () => {
+            sidebar.classList.remove('open');
+            overlay.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+        });
+
+        // Cerrar sidebar al click en link (mobile)
+        document.querySelectorAll('.toc-link').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth < 1024) {
+                    sidebar.classList.remove('open');
+                    overlay.classList.remove('open');
+                    toggle.setAttribute('aria-expanded', 'false');
+                }
+            });
+        });
+
+        // Highlight active section on scroll
+        const sections = document.querySelectorAll('section[id]');
+        const navLinks = document.querySelectorAll('.toc-link');
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const id = entry.target.getAttribute('id');
+                    navLinks.forEach(link => {
+                        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+                    });
+                }
+            });
+        }, { rootMargin: '-100px 0px -66% 0px', threshold: 0.1 });
+
+        sections.forEach(section => observer.observe(section));
+
+        // Smooth scroll para anclas
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    history.pushState(null, '', this.getAttribute('href'));
+                }
+            });
+        });
+
+        // Re-render mermaid si hay cambios de tema (print)
+        window.addEventListener('beforeprint', () => {
+            document.querySelectorAll('.mermaid').forEach(el => {
+                mermaid.init(undefined, el);
+            });
+        });
+    </script>
+</body>
+</html>

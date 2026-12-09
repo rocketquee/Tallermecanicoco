@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manual de Base de Datos Completo — Apex Elite Motorsport</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        surface: '#0a0a0a',
+                        panel: '#121212',
+                        line: 'rgba(255,255,255,0.08)',
+                        'line-strong': 'rgba(255,255,255,0.15)',
+                        foreground: '#f0f0f0',
+                        muted: '#a0a0a0',
+                        faint: '#6b6b6b',
+                        accent: '#eab308',
+                        'accent-dim': 'rgba(234,179,8,0.15)',
+                        positive: '#22c55e',
+                        negative: '#ef4444',
+                        sky: '#38bdf8',
+                        emerald: '#34d399',
+                        amber: '#fbbf24',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        @media print {
+            html { font-size: 11px; }
+            .no-print { display: none !important; }
+            section { break-inside: avoid; page-break-inside: avoid; }
+            body { background: white !important; color: #111 !important; }
+            .panel { background: #f8f8f8 !important; border-color: #ddd !important; }
+            .text-foreground { color: #111 !important; }
+            .text-muted { color: #444 !important; }
+            .text-faint { color: #666 !important; }
+            .border-line { border-color: #ddd !important; }
+            .bg-panel { background: #f8f8f8 !important; }
+            .bg-surface { background: white !important; }
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: #0a0a0a;
+            color: #f0f0f0;
+            line-height: 1.6;
+        }
+        .panel {
+            background: #121212;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+        }
+        .code-block {
+            background: #080808;
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 12px;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .toc-link { transition: color 0.2s; }
+        .toc-link:hover { color: #eab308; }
+        .section-anchor { scroll-margin-top: 100px; }
+        mermaid { background: transparent !important; }
+        .mermaid svg { max-width: 100%; height: auto; }
+        table.db-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        table.db-table th {
+            background: rgba(255,255,255,0.02);
+            color: #a0a0a0;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            font-weight: 600;
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        table.db-table td {
+            padding: 10px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        table.db-table tr:hover td {
+            background: rgba(255,255,255,0.02);
+        }
+        table.db-table td:first-child { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+        table.db-table td:nth-child(2) { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #38bdf8; }
+        @media (max-width: 768px) {
+            .sidebar { position: fixed; left: -300px; top: 0; bottom: 0; z-index: 50; transition: left 0.3s; }
+            .sidebar.open { left: 0; }
+            .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 40; }
+            .overlay.open { display: block; }
+        }
+        .prose {
+            color: #f0f0f0;
+        }
+        .prose h1 { color: #111; }
+        .prose h2 { color: #111; }
+        .prose h3 { color: #111; }
+        .prose code { color: #eab308; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <button id="sidebarToggle" class="fixed top-4 left-4 z-50 lg:hidden p-2 rounded-lg bg-panel border border-line text-foreground no-print" aria-label="Abrir menú">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div id="overlay" class="overlay no-print" aria-hidden="true"></div>
+
+    <div class="flex">
+        <aside id="sidebar" class="sidebar w-72 lg:w-80 flex-shrink-0 border-r border-line bg-surface h-screen sticky top-0 overflow-y-auto p-6 space-y-2 no-print" role="navigation" aria-label="Tabla de contenidos">
+            <div class="flex items-center gap-3 mb-8 pb-6 border-b border-line">
+                <div class="w-10 h-10 rounded-xl bg-accent-dim flex items-center justify-center">
+                    <svg class="w-6 h-6 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold tracking-wider text-faint uppercase">Apex Elite Motorsport</p>
+                    <h2 class="text-lg font-bold text-foreground">Manual de Base de Datos</h2>
+                </div>
+            </div>
+            <nav class="space-y-1" aria-label="Secciones del manual">
+                <a href="#introduccion" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted"><span class="w-5 text-center">1</span><span>Introducción y Diseño</span></a>
+                <a href="#tablas-principales" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted"><span class="w-5 text-center">2</span><span>Tablas Principales</span></a>
+                <a href="#tablas-seguridad" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted"><span class="w-5 text-center">3</span><span>Seguridad y Auditoría</span></a>
+                <a href="#triggers" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted"><span class="w-5 text-center">4</span><span>Disparadores (Triggers)</span></a>
+                <a href="#procedimientos" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted"><span class="w-5 text-center">5</span><span>Procedimientos y Funciones</span></a>
+                <a href="#catalogos" class="toc-link sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted"><span class="w-5 text-center">6</span><span>Catálogos y Apoyo</span></a>
+            </nav>
+            <div class="mt-10 pt-6 border-t border-line text-xs text-faint">
+                <p>Versión 1.0 · Diciembre 2026</p>
+                <p class="mt-1">PostgreSQL 16 · Aiven</p>
+            </div>
+        </aside>
+
+        <main class="flex-1 min-w-0 p-6 lg:p-12 xl:p-16 max-w-5xl mx-auto w-full">
+            <!-- Portada rápida -->
+            <section id="portada" class="section-anchor flex flex-col items-center justify-center text-center space-y-6 mb-12 py-8">
+                <div class="w-20 h-20 rounded-2xl bg-accent-dim flex items-center justify-center mx-auto">
+                    <svg class="w-12 h-12 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>
+                </div>
+                <h1 class="text-4xl lg:text-6xl font-bold tracking-tight text-foreground">Manual de Base de Datos Completo</h1>
+                <p class="text-xl text-muted max-w-2xl">Apex Elite Motorsport — PostgreSQL 16 en Aiven</p>
+                <div class="w-full max-w-md h-px bg-gradient-to-r from-transparent via-accent to-transparent"></div>
+                <dl class="grid grid-cols-3 gap-4 text-sm text-muted max-w-xl">
+                    <div><dt class="font-medium text-faint">Motor</dt><dd class="text-foreground">PostgreSQL 16</dd></div>
+                    <div><dt class="font-medium text-faint">Hosting</dt><dd class="text-foreground">Aiven (cloud managed)</dd></div>
+                    <div><dt class="font-medium text-faint">Esquema</dt><dd class="text-foreground">public · 21 tablas · 3FN</dd></div>
+                </dl>
+            </section>
+
+            <!-- 1. INTRODUCCIÓN Y DISEÑO -->
+            <section id="introduccion" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 1</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Introducción y Diseño</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(234,179,8,0.2);color:#eab308;border-color:rgba(234,179,8,0.3)">Ingeniería Inversa + 3FN</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <h3 class="text-lg font-semibold text-foreground">Visión General</h3>
+                    <p class="text-muted leading-relaxed">
+                        La base de datos de Apex Elite Motorsport consta de <strong>21 tablas</strong> diseñadas en <strong>Tercera Forma Normal (3FN)</strong>, eliminando dependencias transitivas y redundancias. Cada tabla utiliza claves primarias <code>BIGSERIAL</code>, claves foráneas con <code>ON DELETE RESTRICT</code> (nada se borra físicamente), y tipos nativos de PostgreSQL: <code>NUMERIC(12,2)</code> para dinero, <code>ENUM</code> para estados, <code>TIMESTAMP</code> para fechas, <code>BOOLEAN</code> para banderas.
+                    </p>
+
+                    <div class="mermaid-container panel p-6">
+                        <pre class="mermaid">
+mermaidAPI
+erDiagram
+    CLIENTES ||--o{ VEHICULOS : "1:N"
+    CLIENTES ||--o{ ORDENES_SERVICIO : "1:N"
+    VEHICULOS ||--o{ ORDENES_SERVICIO : "1:N"
+    VEHICULOS ||--|| POLIZAS_SEGURO : "1:1"
+    ORDENES_SERVICIO ||--o{ DETALLE_ORDEN : "1:N"
+    ORDENES_SERVICIO ||--o{ PAGOS : "1:N"
+    PAGOS ||--|| FACTURAS : "1:1"
+    ORDENES_SERVICIO }|--o{ USUARIOS : "mecánico responsable"
+    USUARIOS }|--o{ ORDEN_MECANICOS : "participantes"
+    ORDENES_SERVICIO ||--o{ ORDEN_MECANICOS : "1:N"
+    REFACTIONES ||--o{ DETALLE_ORDEN : "piezas usadas"
+    PROVEEDORES ||--o{ REFACTIONES : "suministra"
+    ORDENES_SERVICIO ||--o{ HISTORIAL_ETAPAS : "auditoría"
+    CLIENTES }|--o{ BITACORA : "auditoría"
+    VEHICULOS }|--o{ BITACORA : "auditoría"
+    ORDENES_SERVICIO }|--o{ BITACORA : "auditoría"
+
+    CLIENTES {
+        bigint id PK
+        varchar nombre
+        varchar apellido_paterno
+        varchar apellido_materno
+        varchar rfc UK
+        varchar regimen_fiscal
+        char codigo_postal
+        varchar telefono
+        varchar email UK
+        boolean categoria_vip
+        timestamp fecha_registro
+        boolean activo
+    }
+
+    VEHICULOS {
+        bigint id PK
+        bigint cliente_id FK
+        varchar marca
+        varchar modelo
+        smallint anio
+        varchar numero_placa UK
+        varchar vin UK
+        varchar color
+        int kilometraje_actual
+        varchar estado
+        decimal valor_aproximado
+        boolean activo
+    }
+
+    ORDENES_SERVICIO {
+        bigint id PK
+        bigint cliente_id FK
+        bigint vehiculo_id FK
+        bigint mecanico_id FK
+        varchar etapa_actual
+        varchar estado
+        numeric total_general
+        timestamp fecha_creacion
+        timestamp fecha_cierre
+        varchar numero_orden UK
+    }
+
+    DETALLE_ORDEN {
+        bigint id PK
+        bigint orden_id FK
+        varchar concepto
+        text descripcion
+        int cantidad
+        numeric precio_unitario
+        numeric importe_total STORED
+    }
+
+    PAGOS {
+        bigint id PK
+        bigint orden_id FK
+        numeric monto
+        varchar tipo
+        varchar metodo_pago
+        timestamp fecha_pago
+        numeric saldo_pendiente
+        varchar comprobante_fiscal UK
+    }
+
+    FACTURAS {
+        bigint id PK
+        bigint pago_id FK UK
+        varchar serie
+        varchar folio UK
+        numeric total
+        timestamp fecha_expedicion
+        varchar status
+        varchar uuid_timbre UK
+    }
+                        </pre>
+                    </div>
+
+                    <h3 class="text-lg font-semibold text-foreground">Ingeniería Inversa: De PostgreSQL a SQLAlchemy</h3>
+                    <p class="text-muted">
+                        El proceso de ingeniería inversa tomó el DDL existente en Aiven y lo mapeó a modelos Python usando <strong>SQLAlchemy 2.0</strong> con <code>automap_base</code> y reflexión de metadatos. Esto garantiza sincronía total entre el esquema real y el ORM.
+                    </p>
+
+                    <div class="code-block p-4 text-xs overflow-x-auto">
+# backend/models/__init__.py
+from sqlalchemy import inspect, MetaData
+from sqlalchemy.ext.automap import automap_base
+from sqlalchemy.orm import DeclarativeBase
+
+class Base(DeclarativeBase):
+    pass
+
+metadata = MetaData(schema="public")
+metadata.reflect(bind=engine)  # Lee TODAS las tablas, FKs, índices, constraints
+
+Base = automap_base(metadata=metadata)
+Base.prepare()
+
+# Acceso directo a clases reflejadas
+Clientes = Base.classes.clientes
+Vehiculos = Base.classes.vehiculos
+OrdenesServicio = Base.classes.ordenes_servicio
+DetalleOrden = Base.classes.detalle_orden
+Pagos = Base.classes.pagos
+Facturas = Base.classes.facturas
+Usuarios = Base.classes.usuarios
+Bitacora = Base.classes.bitacora
+HistorialEtapas = Base.classes.historial_etapas
+# ... 21 tablas totales
+                    </div>
+
+                    <h4 class="font-semibold text-foreground mb-2">Extensión de Modelos (Hybrid Properties + Métodos)</h4>
+                    <p class="text-muted mb-3">Las clases reflejadas se extienden sin tocar la definición de columnas, añadiendo lógica de negocio:</p>
+                    <div class="code-block p-4 text-xs overflow-x-auto">
+# backend/models/extensions.py
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import relationship
+from backend.models import Clientes, Vehiculos, OrdenesServicio
+
+# Ejemplo: Cliente con propiedad híbrida y relación
+class ClienteExtended(Clientes):
+    @hybrid_property
+    def nombre_completo(self) -> str:
+        parts = [self.nombre, self.apellido_paterno, self.apellido_materno]
+        return " ".join(filter(None, parts))
+
+    @hybrid_property
+    def es_vip(self) -> bool:
+        return self.categoria_vip is True
+
+    vehiculos = relationship("VehiculoExtended", back_populates="cliente")
+    ordenes = relationship("OrdenExtended", back_populates="cliente")
+
+# Ejemplo: Orden con cálculo de totales
+class OrdenExtended(OrdenesServicio):
+    @hybrid_property
+    def total_con_iva(self) -> float:
+        if self.total_general is None:
+            return 0.0
+        return float(self.total_general) * 1.16  # IVA 16%
+
+    def puede_ver_precios(self, rol: str) -> bool:
+        return rol == "Administrador"
+                    </div>
+
+                    <h4 class="font-semibold text-foreground mb-2">Ventajas de este Enfoque</h4>
+                    <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                        <li><strong>Cero duplicación</strong>: Columnas, FKs, CHECKs, UNIQUEs vienen del DDL real</li>
+                        <li><strong>Tipos nativos</strong>: <code>NUMERIC</code>, <code>ENUM</code>, <code>TIMESTAMP</code> se mapean correctamente</li>
+                        <li><strong>Migraciones seguras</strong>: Cambios en BD → solo <code>metadata.reflect()</code> de nuevo</li>
+                        <li><strong>Performance</strong>: SQLAlchemy genera SQL óptimo con <code>selectinload</code>/<code>joinedload</code></li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- 2. TABLAS PRINCIPALES -->
+            <section id="tablas-principales" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 2</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Tablas Principales — El Núcleo del Negocio</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(56,189,248,0.2);color:#38bdf8;border-color:rgba(56,189,248,0.3)">5 Tablas Críticas</span>
+                </header>
+
+                <div class="space-y-10">
+                    <!-- CLIENTES -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-6">
+                            <div>
+                                <p class="text-xs font-semibold tracking-wider text-faint uppercase">Tabla 1</p>
+                                <h3 class="text-2xl font-bold text-foreground">clientes</h3>
+                            </div>
+                            <span class="badge" style="background:rgba(34,197,94,0.2);color:#22c55e;border-color:rgba(34,197,94,0.3)">VIP + Confidencial</span>
+                        </header>
+                        <p class="text-muted mb-6">Registro único por persona física o moral. Clave del sistema: agrupa vehículos, órdenes y facturación. Soporta categoría VIP y confidencialidad para figuras públicas.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead>
+                                    <tr><th>Campo</th><th>Tipo</th><th>Descripción</th></tr>
+                                </thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK autoincremental</td></tr>
+                                    <tr><td>nombre</td><td>VARCHAR(100)</td><td>Nombre(s) del cliente (NOT NULL)</td></tr>
+                                    <tr><td>apellido_paterno</td><td>VARCHAR(50)</td><td>Apellido paterno (NOT NULL)</td></tr>
+                                    <tr><td>apellido_materno</td><td>VARCHAR(50)</td><td>Apellido materno (opcional)</td></tr>
+                                    <tr><td>rfc</td><td>VARCHAR(13)</td><td>RFC con homoclave, UNIQUE, NOT NULL (CFDI 4.0)</td></tr>
+                                    <tr><td>regimen_fiscal</td><td>VARCHAR(20)</td><td>Código SAT del régimen (601, 603, 605, 606, 608, 610, 612, 614, 616, 620, 621, 622, 623, 624, 625, 626)</td></tr>
+                                    <tr><td>codigo_postal</td><td>CHAR(5)</td><td>CP fiscal 5 dígitos (NOT NULL)</td></tr>
+                                    <tr><td>telefono</td><td>VARCHAR(15)</td><td>Teléfono principal (NOT NULL)</td></tr>
+                                    <tr><td>email</td><td>VARCHAR(100)</td><td>Email único, NOT NULL, UNIQUE</td></tr>
+                                    <tr><td>categoria_vip</td><td>BOOLEAN</td><td>DEFAULT false — Cliente premium con descuentos/condiciones especiales</td></tr>
+                                    <tr><td>descuento_mano_obra</td><td>NUMERIC(5,2)</td><td>% descuento en mano de obra (0-100), DEFAULT 0</td></tr>
+                                    <tr><td>permite_pagos_parciales</td><td>BOOLEAN</td><td>DEFAULT false — Si acepta pagos en varias exhibiciones</td></tr>
+                                    <tr><td>confidencial</td><td>BOOLEAN</td><td>DEFAULT false — Si true, oculta datos fiscales/precios a Mecánicos (RLS)</td></tr>
+                                    <tr><td>notas</td><td>TEXT</td><td>Notas internas (solo Admin/Recepción)</td></tr>
+                                    <tr><td>razon_social</td><td>VARCHAR(200)</td><td>Razón social para facturación (personas morales)</td></tr>
+                                    <tr><td>activo</td><td>BOOLEAN</td><td>DEFAULT true — Baja lógica, no borrado físico</td></tr>
+                                    <tr><td>created_at</td><td>TIMESTAMP</td><td>DEFAULT now() — Alta en sistema</td></tr>
+                                    <tr><td>updated_at</td><td>TIMESTAMP</td><td>Actualizado por trigger <code>fn_set_updated_at</code></td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- VEHICULOS -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-6">
+                            <div>
+                                <p class="text-xs font-semibold tracking-wider text-faint uppercase">Tabla 2</p>
+                                <h3 class="text-2xl font-bold text-foreground">vehiculos</h3>
+                            </div>
+                            <span class="badge" style="background:rgba(52,211,153,0.2);color:#34d399;border-color:rgba(52,211,153,0.3)">Patrimonio</span>
+                        </header>
+                        <p class="text-muted mb-6">Unidades registradas en el taller. Cada vehículo pertenece a un cliente. Identificación única por placas y VIN. Valor aproximado para seguros y custodia.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>cliente_id</td><td>BIGINT</td><td>FK → clientes(id) ON DELETE RESTRICT</td></tr>
+                                    <tr><td>marca</td><td>VARCHAR(50)</td><td>Marca (Porsche, Ferrari, Lamborghini, BMW, etc.)</td></tr>
+                                    <tr><td>modelo</td><td>VARCHAR(50)</td><td>Modelo específico (911 GT3, F8 Tributo, Huracán EVO)</td></tr>
+                                    <tr><td>anio</td><td>SMALLINT</td><td>Año del modelo (ej. 2023)</td></tr>
+                                    <tr><td>numero_placa</td><td>VARCHAR(10)</td><td>Placas vehiculares, UNIQUE, NOT NULL</td></tr>
+                                    <tr><td>vin</td><td>VARCHAR(17)</td><td>VIN 17 caracteres, UNIQUE (opcional)</td></tr>
+                                    <tr><td>color</td><td>VARCHAR(20)</td><td>Color (DEFAULT 'Negro')</td></tr>
+                                    <tr><td>fecha_ingreso</td><td>TIMESTAMP</td><td>DEFAULT now() — Cuando llegó al taller</td></tr>
+                                    <tr><td>kilometraje_actual</td><td>INTEGER</td><td>Km actuales (DEFAULT 0)</td></tr>
+                                    <tr><td>estado</td><td>VARCHAR(20)</td><td>CHECK IN ('Disponible','En taller','Citado','Dado de baja')</td></tr>
+                                    <tr><td>valor_aproximado</td><td>NUMERIC(12,2)</td><td>Valor estimado para seguros/custodia (NULL = no visible a mecánicos)</td></tr>
+                                    <tr><td>activo</td><td>BOOLEAN</td><td>DEFAULT true</td></tr>
+                                    <tr><td>created_at</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                    <tr><td>updated_at</td><td>TIMESTAMP</td><td>Trigger fn_set_updated_at</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- ORDENES_SERVICIO -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-6">
+                            <div>
+                                <p class="text-xs font-semibold tracking-wider text-faint uppercase">Tabla 3</p>
+                                <h3 class="text-2xl font-bold text-foreground">ordenes_servicio</h3>
+                            </div>
+                            <span class="badge" style="background:rgba(234,179,8,0.2);color:#eab308;border-color:rgba(234,179,8,0.3)">Flujo Central</span>
+                        </header>
+                        <p class="text-muted mb-6">Corazón transaccional. Cada orden nace en <strong>Recibido</strong> y avanza por 4 etapas obligatorias más 2 terminales. Mecánico responsable + participantes en <code>orden_mecanicos</code>.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>cliente_id</td><td>BIGINT</td><td>FK → clientes(id) ON DELETE RESTRICT</td></tr>
+                                    <tr><td>vehiculo_id</td><td>BIGINT</td><td>FK → vehiculos(id) ON DELETE RESTRICT</td></tr>
+                                    <tr><td>mecanico_id</td><td>BIGINT</td><td>FK → usuarios(id) — Mecánico responsable principal</td></tr>
+                                    <tr><td>etapa_actual</td><td>ENUM</td><td><code>'Recibido','Diagnostico','Reparacion','Listo','Entregado','Cancelado'</code></td></tr>
+                                    <tr><td>estado</td><td>ENUM</td><td><code>'Activo','Cerrado','Cancelado'</code> (DEFAULT 'Activo')</td></tr>
+                                    <tr><td>total_general</td><td>NUMERIC(12,2)</td><td>Total con IVA, recalculado por <code>sp_calcular_total_orden</code></td></tr>
+                                    <tr><td>fecha_creacion</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                    <tr><td>fecha_cierre</td><td>TIMESTAMP</td><td>Se setea al pasar a 'Listo' (trigger)</td></tr>
+                                    <tr><td>numero_orden</td><td>VARCHAR(20)</td><td>Formato ORD-YYYYMMDD-XXXX, UNIQUE</td></tr>
+                                    <tr><td>falla_reportada</td><td>TEXT</td><td>Descripción inicial del cliente</td></tr>
+                                    <tr><td>diagnostico</td><td>TEXT</td><td>Diagnóstico técnico del mecánico</td></tr>
+                                    <tr><td>autorizacion_requerida</td><td>BOOLEAN</td><td>TRUE si monto > $250,000 (parámetro configurable)</td></tr>
+                                    <tr><td>autorizado_por</td><td>BIGINT</td><td>FK → usuarios(id) quien autorizó</td></tr>
+                                    <tr><td>fecha_autorizacion</td><td>TIMESTAMP</td><td>Cuándo se autorizó</td></tr>
+                                    <tr><td>activo</td><td>BOOLEAN</td><td>DEFAULT true</td></tr>
+                                    <tr><td>created_at</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                    <tr><td>updated_at</td><td>TIMESTAMP</td><td>Trigger fn_set_updated_at</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- DETALLE_ORDEN -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-6">
+                            <div>
+                                <p class="text-xs font-semibold tracking-wider text-faint uppercase">Tabla 4</p>
+                                <h3 class="text-2xl font-bold text-foreground">detalle_orden</h3>
+                            </div>
+                            <span class="badge" style="background:rgba(249,115,22,0.2);color:#f97316;border-color:rgba(249,115,22,0.3)">Desglose</span>
+                        </header>
+                        <p class="text-muted mb-6">Líneas de la orden: cada fila es <strong>mano_obra</strong> o <strong>pieza</strong>. Trigger de exclusividad impide que una línea sea ambas. Importe calculado automático (STORED). Descuenta stock al insertar pieza.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>orden_id</td><td>BIGINT</td><td>FK → ordenes_servicio(id) ON DELETE CASCADE</td></tr>
+                                    <tr><td>concepto</td><td>ENUM</td><td><code>'pieza','mano_obra'</code> — CHECK + Trigger exclusividad</td></tr>
+                                    <tr><td>descripcion</td><td>TEXT</td><td>Descripción del trabajo o pieza (NOT NULL)</td></tr>
+                                    <tr><td>cantidad</td><td>INTEGER</td><td>>= 1 (CHECK cantidad > 0)</td></tr>
+                                    <tr><td>precio_unitario</td><td>NUMERIC(12,2)</td><td>>= 0 (CHECK precio_unitario >= 0)</td></tr>
+                                    <tr><td>importe_total</td><td>NUMERIC(12,2)</td><td>GENERATED ALWAYS AS (precio_unitario * cantidad) STORED</td></tr>
+                                    <tr><td>fecha_agregado</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- PAGOS Y FACTURAS -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-6">
+                            <div>
+                                <p class="text-xs font-semibold tracking-wider text-faint uppercase">Tablas 5-6</p>
+                                <h3 class="text-2xl font-bold text-foreground">pagos <span class="text-faint">+</span> facturas</h3>
+                            </div>
+                            <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;border-color:rgba(168,85,247,0.3)">Cierre Financiero</span>
+                        </header>
+                        <p class="text-muted mb-6">Pagos parciales (anticipo/parcial/liquidación) ligados a orden. Factura 1:1 con pago para CFDI 4.0. UUID del timbre fiscal SAT.</p>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div>
+                                <h4 class="font-semibold text-sky mb-3">pagos</h4>
+                                <div class="overflow-x-auto">
+                                    <table class="db-table">
+                                        <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                        <tbody>
+                                            <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                            <tr><td>orden_id</td><td>BIGINT</td><td>FK → ordenes_servicio(id) ON DELETE RESTRICT</td></tr>
+                                            <tr><td>monto</td><td>NUMERIC(12,2)</td><td>>= 0 (CHECK monto >= 0)</td></tr>
+                                            <tr><td>tipo</td><td>ENUM</td><td><code>'anticipo','liquidacion','parcial'</code></td></tr>
+                                            <tr><td>metodo_pago</td><td>VARCHAR(30)</td><td>DEFAULT 'Efectivo' (Transferencia, Tarjeta, Efectivo)</td></tr>
+                                            <tr><td>fecha_pago</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                            <tr><td>saldo_pendiente</td><td>NUMERIC(12,2)</td><td>Saldo tras este pago (trigger valida no exceda total)</td></tr>
+                                            <tr><td>comprobante_fiscal</td><td>VARCHAR(50)</td><td>Referencia interna, UNIQUE</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-emerald mb-3">facturas</h4>
+                                <div class="overflow-x-auto">
+                                    <table class="db-table">
+                                        <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                        <tbody>
+                                            <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                            <tr><td>pago_id</td><td>BIGINT</td><td>FK → pagos(id) ON DELETE RESTRICT, UNIQUE (1:1)</td></tr>
+                                            <tr><td>serie</td><td>VARCHAR(10)</td><td>Serie CFDI (ej. 'A')</td></tr>
+                                            <tr><td>folio</td><td>VARCHAR(20)</td><td>Folio consecutivo, UNIQUE</td></tr>
+                                            <tr><td>total</td><td>NUMERIC(12,2)</td><td>Total facturado</td></tr>
+                                            <tr><td>fecha_expedicion</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                            <tr><td>status</td><td>ENUM</td><td><code>'pendiente','pagado','cancelado'</code></td></tr>
+                                            <tr><td>uuid_timbre</td><td>VARCHAR(36)</td><td>UUID del timbre SAT, UNIQUE</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. TABLAS DE SEGURIDAD Y AUDITORÍA -->
+            <section id="tablas-seguridad" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 3</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Tablas de Seguridad y Auditoría</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;border-color:rgba(239,68,68,0.3)">Inmutables</span>
+                </header>
+
+                <div class="space-y-8">
+                    <!-- USUARIOS -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-4">
+                            <h3 class="text-xl font-bold text-foreground">usuarios</h3>
+                            <span class="badge" style="background:rgba(234,179,8,0.2);color:#eab308;border-color:rgba(234,179,8,0.3)">Auth + Roles</span>
+                        </header>
+                        <p class="text-muted mb-4">Login JWT + control de acceso. Roles: <code>Administrador</code>, <code>Recepcion</code>, <code>Mecanico</code>.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>nombre</td><td>VARCHAR(100)</td><td>Nombre completo</td></tr>
+                                    <tr><td>email</td><td>VARCHAR(100)</td><td>UNIQUE, login</td></tr>
+                                    <tr><td>password_hash</td><td>VARCHAR(255)</td><td>bcrypt (work factor 12)</td></tr>
+                                    <tr><td>rol</td><td>ENUM</td><td><code>'Administrador','Recepcion','Mecanico'</code></td></tr>
+                                    <tr><td>mecanico_id</td><td>BIGINT</td><td>FK → mecanicos(id) — Solo si rol = 'Mecanico'</td></tr>
+                                    <tr><td>activo</td><td>BOOLEAN</td><td>DEFAULT true</td></tr>
+                                    <tr><td>created_at</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                    <tr><td>updated_at</td><td>TIMESTAMP</td><td>Trigger fn_set_updated_at</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- BITACORA -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-4">
+                            <h3 class="text-xl font-bold text-foreground">bitacora</h3>
+                            <span class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;border-color:rgba(239,68,68,0.3)">Inmutable</span>
+                        </header>
+                        <p class="text-muted mb-4">Registro inmutable de TODAS las acciones críticas. Polimórfica: <code>tabla_afectada</code> + <code>registro_id</code>. Solo INSERT permitido (triggers bloquean UPDATE/DELETE).</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>tabla_afectada</td><td>VARCHAR(50)</td><td>Nombre de tabla (clientes, vehiculos, ordenes_servicio, etc.)</td></tr>
+                                    <tr><td>registro_id</td><td>BIGINT</td><td>ID del registro afectado en esa tabla</td></tr>
+                                    <tr><td>usuario_accion</td><td>VARCHAR(100)</td><td>Email/usuario quien ejecutó la acción</td></tr>
+                                    <tr><td>accion</td><td>ENUM</td><td><code>'INSERT','UPDATE','DELETE','Conversión','Autorización'</code></td></tr>
+                                    <tr><td>descripcion</td><td>TEXT</td><td>Detalle legible: "Cambió etapa a Reparación", "Actualizó RFC"</td></tr>
+                                    <tr><td>created_at</td><td>TIMESTAMP</td><td>DEFAULT now() — Solo created_at, sin updated_at</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- HISTORIAL_ETAPAS -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-4">
+                            <h3 class="text-xl font-bold text-foreground">historial_etapas</h3>
+                            <span class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;border-color:rgba(239,68,68,0.3)">Inmutable</span>
+                        </header>
+                        <p class="text-muted mb-4">Trazabilidad de tiempos por etapa. Permite calcular horas de reparación, cuellos de botella y productividad por mecánico. Inmutable (solo INSERT).</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>orden_id</td><td>BIGINT</td><td>FK → ordenes_servicio(id)</td></tr>
+                                    <tr><td>etapa_anterior</td><td>ENUM</td><td>Etapa de origen</td></tr>
+                                    <tr><td>etapa_nueva</td><td>ENUM</td><td>Etapa destino</td></tr>
+                                    <tr><td>usuario_id</td><td>BIGINT</td><td>FK → usuarios(id) quien cambió</td></tr>
+                                    <tr><td>comentario</td><td>TEXT</td><td>Opcional: motivo del cambio</td></tr>
+                                    <tr><td>created_at</td><td>TIMESTAMP</td><td>DEFAULT now() — Timestamp exacto del cambio</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- AUTORIZACIONES -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-4">
+                            <h3 class="text-xl font-bold text-foreground">autorizaciones</h3>
+                            <span class="badge" style="background:rgba(249,115,22,0.2);color:#f97316;border-color:rgba(249,115,22,0.3)">Control Montos</span>
+                        </header>
+                        <p class="text-muted mb-4">Registra aprobaciones de órdenes que exceden el umbral configurable ($250,000 default). Solo Administrador puede autorizar.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>id</td><td>BIGSERIAL</td><td>PK</td></tr>
+                                    <tr><td>orden_id</td><td>BIGINT</td><td>FK → ordenes_servicio(id)</td></tr>
+                                    <tr><td>monto_solicitado</td><td>NUMERIC(12,2)</td><td>Total estimado al momento de solicitar</td></tr>
+                                    <tr><td>solicitado_por</td><td>BIGINT</td><td>FK → usuarios(id) (Mecánico/Recepción)</td></tr>
+                                    <tr><td>autorizado_por</td><td>BIGINT</td><td>FK → usuarios(id) (Solo Admin)</td></tr>
+                                    <tr><td>estado</td><td>ENUM</td><td><code>'pendiente','aprobada','rechazada'</code></td></tr>
+                                    <tr><td>comentario</td><td>TEXT</td><td>Justificación</td></tr>
+                                    <tr><td>fecha_solicitud</td><td>TIMESTAMP</td><td>DEFAULT now()</td></tr>
+                                    <tr><td>fecha_respuesta</td><td>TIMESTAMP</td><td>NULL hasta resolver</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- PARAMETROS -->
+                    <div class="panel p-6 lg:p-8">
+                        <header class="flex items-center justify-between gap-4 mb-4">
+                            <h3 class="text-xl font-bold text-foreground">parametros</h3>
+                            <span class="badge" style="background:rgba(113,113,113,0.2);color:#71717a;border-color:rgba(113,113,113,0.3)">Configuración</span>
+                        </header>
+                        <p class="text-muted mb-4">Clave-valor para configuración dinámica sin deploy. Ejemplos: umbral autorización, IVA %, capacidad taller, emails notificaciones.</p>
+                        <div class="overflow-x-auto">
+                            <table class="db-table">
+                                <thead><tr><th>Campo</th><th>Tipo</th><th>Descripción</td></tr></thead>
+                                <tbody>
+                                    <tr><td>clave</td><td>VARCHAR(50)</td><td>PK — Identificador único (ej. 'umbral_autorizacion')</td></tr>
+                                    <tr><td>valor</td><td>TEXT</td><td>Valor como string (se castea en app)</td></tr>
+                                    <tr><td>descripcion</td><td>TEXT</td><td>Qué controla</td></tr>
+                                    <tr><td>tipo_dato</td><td>VARCHAR(20)</td><td><code>'integer','decimal','boolean','string','json'</code></td></tr>
+                                    <tr><td>editable</td><td>BOOLEAN</td><td>Si false, solo lectura (sistema)</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. TRIGGERS -->
+            <section id="triggers" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 4</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Disparadores (Triggers) — 6 Críticos</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;border-color:rgba(168,85,247,0.3)">Automatización BD</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-6">
+                    <p class="text-muted">
+                        El sistema tiene <strong>6 triggers fundamentales</strong> que garantizan integridad, inmutabilidad y automatización de negocio sin lógica en aplicación. Se ejecutan en el motor PostgreSQL, son atómicos y no se pueden saltar.
+                    </p>
+
+                    <!-- Trigger 1 -->
+                    <div class="border-l-4 border-red-500 pl-6 space-y-3">
+                        <h4 class="text-lg font-semibold text-negative flex items-center gap-2">1. <code>trg_bitacora_inmutable</code> + <code>trg_historial_inmutable</code></h4>
+                        <p class="text-muted"><strong>Tablas:</strong> <code>bitacora</code>, <code>historial_etapas</code> | <strong>Evento:</strong> BEFORE UPDATE OR DELETE</p>
+                        <p class="text-sm text-muted">Impide cualquier modificación o borrado de registros de auditoría. Lanza excepción <code>SQLSTATE 'P0001'</code> con mensaje descriptivo.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_bloquear_modificacion_auditoria()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'No se puede modificar ni borrar registros de auditoría (%).'
+        USING ERRCODE = 'P0001';
+END;
+$$;
+
+CREATE TRIGGER trg_bitacora_inmutable
+    BEFORE UPDATE OR DELETE ON bitacora
+    FOR EACH ROW EXECUTE FUNCTION fn_bloquear_modificacion_auditoria();
+
+CREATE TRIGGER trg_historial_inmutable
+    BEFORE UPDATE OR DELETE ON historial_etapas
+    FOR EACH ROW EXECUTE FUNCTION fn_bloquear_modificacion_auditoria();
+                        </div>
+                    </div>
+
+                    <!-- Trigger 2 -->
+                    <div class="border-l-4 border-orange-500 pl-6 space-y-3">
+                        <h4 class="text-lg font-semibold text-amber flex items-center gap-2">2. <code>trg_detalle_orden_exclusividad</code></h4>
+                        <p class="text-muted"><strong>Tabla:</strong> <code>detalle_orden</code> | <strong>Evento:</strong> BEFORE INSERT OR UPDATE</p>
+                        <p class="text-sm text-muted">Garantiza que una línea sea <strong>exclusivamente</strong> <code>'pieza'</code> O <code>'mano_obra'</code>, nunca ambas. Valida que <code>concepto</code> tenga valor válido.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_validar_exclusividad_concepto()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.concepto NOT IN ('pieza', 'mano_obra') THEN
+        RAISE EXCEPTION 'Concepto inválido: debe ser ''pieza'' o ''mano_obra'' (%).'
+            USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_detalle_orden_exclusividad
+    BEFORE INSERT OR UPDATE ON detalle_orden
+    FOR EACH ROW EXECUTE FUNCTION fn_validar_exclusividad_concepto();
+                        </div>
+                    </div>
+
+                    <!-- Trigger 3 -->
+                    <div class="border-l-4 border-sky-500 pl-6 space-y-3">
+                        <h4 class="text-lg font-semibold text-sky flex items-center gap-2">3. <code>trg_descuento_stock</code></h4>
+                        <p class="text-muted"><strong>Tabla:</strong> <code>detalle_orden</code> | <strong>Evento:</strong> AFTER INSERT</p>
+                        <p class="text-sm text-muted">Al insertar una línea de <strong>pieza</strong>, descuenta automáticamente <code>stock_actual</code> en <code>refacciones</code>. Si stock insuficiente, lanza excepción y revierte la transacción completa.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_descontar_stock_pieza()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    v_stock integer;
+BEGIN
+    IF NEW.concepto = 'pieza' THEN
+        SELECT stock_actual INTO v_stock
+        FROM refacciones WHERE id = NEW.refaccion_id FOR UPDATE;
+
+        IF v_stock < NEW.cantidad THEN
+            RAISE EXCEPTION 'Stock insuficiente para refacción %: disponible %, solicitado %'
+                USING ERRCODE = '23514';
+        END IF;
+
+        UPDATE refacciones
+        SET stock_actual = stock_actual - NEW.cantidad,
+            updated_at = now()
+        WHERE id = NEW.refaccion_id;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_descuento_stock
+    AFTER INSERT ON detalle_orden
+    FOR EACH ROW EXECUTE FUNCTION fn_descontar_stock_pieza();
+                        </div>
+                    </div>
+
+                    <!-- Trigger 4 -->
+                    <div class="border-l-4 border-emerald-500 pl-6 space-y-3">
+                        <h4 class="text-lg font-semibold text-emerald flex items-center gap-2">4. <code>trg_actualizacion_estado_orden</code></h4>
+                        <p class="text-muted"><strong>Tabla:</strong> <code>ordenes_servicio</code> | <strong>Evento:</strong> AFTER UPDATE</p>
+                        <p class="text-sm text-muted">Cuando <code>etapa_actual</code> cambia a <code>'Listo'</code>: setea <code>fecha_cierre = now()</code>, calcula totales finales y dispara generación de comprobante fiscal.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_actualizar_fecha_cierre()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.etapa_actual = 'Listo' AND OLD.etapa_actual <> 'Listo' THEN
+        NEW.fecha_cierre := now();
+        NEW.estado := 'Cerrado';
+        -- Dispara cálculo final de totales
+        PERFORM sp_calcular_total_orden(NEW.id);
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_actualizacion_estado_orden
+    AFTER UPDATE OF etapa_actual ON ordenes_servicio
+    FOR EACH ROW EXECUTE FUNCTION fn_actualizar_fecha_cierre();
+                        </div>
+                    </div>
+
+                    <!-- Trigger 5 -->
+                    <div class="border-l-4 border-purple-500 pl-6 space-y-3">
+                        <h4 class="text-lg font-semibold text-purple-400 flex items-center gap-2">5. <code>trg_alerta_vencimiento_poliza</code></h4>
+                        <p class="text-muted"><strong>Tabla:</strong> <code>polizas_seguro</code> | <strong>Evento:</strong> AFTER UPDATE</p>
+                        <p class="text-sm text-muted">La columna <code>alerta_vencimiento</code> es <code>GENERATED ALWAYS AS ((fecha_fin - current_date) <= 30) STORED</code>. Cuando pasa de FALSE a TRUE (≤30 días), notifica al sistema de emails para renovación.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_notificar_vencimiento_poliza()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.alerta_vencimiento = false AND NEW.alerta_vencimiento = true THEN
+        -- Inserta en cola de notificaciones (tabla notificaciones)
+        INSERT INTO notificaciones (tipo, entidad_id, mensaje, prioridad)
+        VALUES ('poliza_vencimiento', NEW.id,
+            'Póliza ' || NEW.numero_poliza || ' vence en 30 días (vehículo ' ||
+            (SELECT numero_placa FROM vehiculos WHERE id = NEW.vehiculo_id) || ')',
+            'alta');
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_alerta_vencimiento_poliza
+    AFTER UPDATE OF alerta_vencimiento ON polizas_seguro
+    FOR EACH ROW EXECUTE FUNCTION fn_notificar_vencimiento_poliza();
+                        </div>
+                    </div>
+
+                    <!-- Trigger 6 -->
+                    <div class="border-l-4 border-amber-500 pl-6 space-y-3">
+                        <h4 class="text-lg font-semibold text-amber flex items-center gap-2">6. <code>fn_set_updated_at</code> (Trigger Genérico)</h4>
+                        <p class="text-muted"><strong>Tablas:</strong> <strong>Todas las tablas mutables</strong> (clientes, vehiculos, ordenes_servicio, usuarios, refacciones, etc.) | <strong>Evento:</strong> BEFORE UPDATE</p>
+                        <p class="text-sm text-muted">Función compartida que actualiza <code>updated_at = now()</code> en cualquier UPDATE. Se adjunta como trigger <code>BEFORE UPDATE</code> a todas las tablas que tienen la columna <code>updated_at</code>.</p>
+                        <div class="code-block p-3 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_set_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END;
+$$;
+
+-- Se aplica a cada tabla con updated_at:
+CREATE TRIGGER trg_clientes_updated_at
+    BEFORE UPDATE ON clientes FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_vehiculos_updated_at
+    BEFORE UPDATE ON vehiculos FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_ordenes_updated_at
+    BEFORE UPDATE ON ordenes_servicio FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+-- ... y así para usuarios, refacciones, proveedores, etc.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. PROCEDIMIENTOS Y FUNCIONES -->
+            <section id="procedimientos" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 5</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Procedimientos Almacenados y Funciones</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(56,189,248,0.2);color:#38bdf8;border-color:rgba(56,189,248,0.3)">Lógica BD</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8 space-y-8">
+                    <!-- sp_calcular_total_orden -->
+                    <div class="space-y-4">
+                        <header class="flex items-center justify-between gap-4">
+                            <h3 class="text-xl font-bold text-foreground">sp_calcular_total_orden(orden_id BIGINT)</h3>
+                            <span class="badge" style="background:rgba(234,179,8,0.2);color:#eab308;border-color:rgba(234,179,8,0.3)">Procedimiento</span>
+                        </header>
+                        <p class="text-muted"><strong>Propósito:</strong> Recalcula el total general de una orden sumando todas sus líneas (<code>detalle_orden</code>), aplicando descuento del cliente (mano de obra) y calculando IVA 16%. Actualiza <code>ordenes_servicio.total_general</code>.</p>
+                        <p class="text-sm text-muted"><strong>Parámetros:</strong> <code>orden_id BIGINT</code> — ID de la orden a recalcular</p>
+                        <p class="text-sm text-muted"><strong>Retorna:</strong> <code>VOID</code> (actualiza la tabla directamente)</p>
+                        <div class="code-block p-4 text-xs overflow-x-auto">
+CREATE OR REPLACE PROCEDURE sp_calcular_total_orden(p_orden_id BIGINT)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_subtotal_piezas NUMERIC(12,2) := 0;
+    v_subtotal_mano_obra NUMERIC(12,2) := 0;
+    v_descuento NUMERIC(5,2) := 0;
+    v_total_sin_iva NUMERIC(12,2) := 0;
+    v_iva NUMERIC(12,2) := 0;
+    v_total NUMERIC(12,2) := 0;
+BEGIN
+    -- 1. Sumar piezas
+    SELECT COALESCE(SUM(importe_total), 0)
+    INTO v_subtotal_piezas
+    FROM detalle_orden
+    WHERE orden_id = p_orden_id AND concepto = 'pieza';
+
+    -- 2. Sumar mano de obra
+    SELECT COALESCE(SUM(importe_total), 0)
+    INTO v_subtotal_mano_obra
+    FROM detalle_orden
+    WHERE orden_id = p_orden_id AND concepto = 'mano_obra';
+
+    -- 3. Obtener descuento del cliente (solo mano de obra)
+    SELECT COALESCE(c.descuento_mano_obra, 0)
+    INTO v_descuento
+    FROM ordenes_servicio o
+    JOIN clientes c ON c.id = o.cliente_id
+    WHERE o.id = p_orden_id;
+
+    -- 4. Aplicar descuento a mano de obra
+    v_subtotal_mano_obra := v_subtotal_mano_obra * (1 - v_descuento / 100);
+
+    -- 5. Subtotal antes de IVA
+    v_total_sin_iva := v_subtotal_piezas + v_subtotal_mano_obra;
+
+    -- 6. IVA 16%
+    v_iva := round(v_total_sin_iva * 0.16, 2);
+
+    -- 7. Total final
+    v_total := v_total_sin_iva + v_iva;
+
+    -- 8. Actualizar orden
+    UPDATE ordenes_servicio
+    SET total_general = v_total,
+        updated_at = now()
+    WHERE id = p_orden_id;
+END;
+$$;
+
+-- Uso:
+CALL sp_calcular_total_orden(42);
+                        </div>
+                    </div>
+
+                    <!-- fn_valor_en_custodia -->
+                    <div class="space-y-4">
+                        <header class="flex items-center justify-between gap-4">
+                            <h3 class="text-xl font-bold text-foreground">fn_valor_en_custodia() → NUMERIC(12,2)</h3>
+                            <span class="badge" style="background:rgba(52,211,153,0.2);color:#34d399;border-color:rgba(52,211,153,0.3)">Función</span>
+                        </header>
+                        <p class="text-muted"><strong>Propósito:</strong> Calcula el valor total de todos los vehículos que están actualmente en el taller (etapas <code>Diagnostico</code>, <code>Reparacion</code>, <code>Listo</code>) y cuyo estado de orden es <code>Activo</code>. Usado por seguros y dirección para valuación patrimonial y primas.</p>
+                        <p class="text-sm text-muted"><strong>Parámetros:</strong> Ninguno</p>
+                        <p class="text-sm text-muted"><strong>Retorna:</strong> <code>NUMERIC(12,2)</code> — Valor total en moneda local</p>
+                        <div class="code-block p-4 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_valor_en_custodia()
+RETURNS NUMERIC(12,2) LANGUAGE plpgsql AS $$
+DECLARE
+    v_total NUMERIC(12,2) := 0;
+BEGIN
+    SELECT COALESCE(SUM(v.valor_aproximado), 0)
+    INTO v_total
+    FROM vehiculos v
+    JOIN ordenes_servicio o ON o.vehiculo_id = v.id
+    WHERE o.estado = 'Activo'
+      AND o.etapa_actual IN ('Diagnostico', 'Reparacion', 'Listo')
+      AND v.valor_aproximado IS NOT NULL;
+
+    RETURN COALESCE(v_total, 0);
+END;
+$$;
+
+-- Uso:
+SELECT fn_valor_en_custodia();
+-- Retorna: 12500000.00 (ejemplo: 12.5 millones en custodia)
+                        </div>
+                    </div>
+
+                    <!-- fn_set_updated_at -->
+                    <div class="space-y-4">
+                        <header class="flex items-center justify-between gap-4">
+                            <h3 class="text-xl font-bold text-foreground">fn_set_updated_at() → TRIGGER</h3>
+                            <span class="badge" style="background:rgba(168,85,247,0.2);color:#a855f7;border-color:rgba(168,85,247,0.3)">Función Trigger</span>
+                        </header>
+                        <p class="text-muted"><strong>Propósito:</strong> Función genérica reutilizable que actualiza automáticamente la columna <code>updated_at</code> a <code>now()</code> en cualquier <code>UPDATE</code>. Se adjunta como trigger <code>BEFORE UPDATE</code> a todas las tablas que tienen la columna <code>updated_at</code>.</p>
+                        <p class="text-sm text-muted"><strong>Parámetros:</strong> Ninguno (usa <code>NEW</code> implícito)</p>
+                        <p class="text-sm text-muted"><strong>Retorna:</strong> <code>TRIGGER</code> (el registro modificado)</p>
+                        <div class="code-block p-4 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_set_updated_at()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.updated_at := now();
+    RETURN NEW;
+END;
+$$;
+
+-- Aplicación a tablas (ejemplo):
+CREATE TRIGGER trg_clientes_updated_at
+    BEFORE UPDATE ON clientes FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_vehiculos_updated_at
+    BEFORE UPDATE ON vehiculos FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_ordenes_updated_at
+    BEFORE UPDATE ON ordenes_servicio FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_usuarios_updated_at
+    BEFORE UPDATE ON usuarios FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+
+CREATE TRIGGER trg_refacciones_updated_at
+    BEFORE UPDATE ON refacciones FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
+-- ... etc. para todas las tablas mutables
+                        </div>
+                    </div>
+
+                    <!-- fn_rol_permite_confidencial -->
+                    <div class="space-y-4">
+                        <header class="flex items-center justify-between gap-4">
+                            <h3 class="text-xl font-bold text-foreground">fn_rol_permite_confidencial(rol VARCHAR) → BOOLEAN</h3>
+                            <span class="badge" style="background:rgba(239,68,68,0.2);color:#ef4444;border-color:rgba(239,68,68,0.3)">Función RLS</span>
+                        </header>
+                        <p class="text-muted"><strong>Propósito:</strong> Consulta por políticas RLS y aplicación para determinar si un rol puede ver datos confidenciales (precios, RFC, nombres completos, montos). Retorna TRUE solo para <code>Administrador</code>.</p>
+                        <div class="code-block p-4 text-xs overflow-x-auto">
+CREATE OR REPLACE FUNCTION fn_rol_permite_confidencial(p_rol VARCHAR)
+RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
+    SELECT CASE p_rol
+        WHEN 'Administrador' THEN true
+        ELSE false
+    END;
+$$;
+
+-- Uso en política RLS:
+CREATE POLICY confidencialidad_clientes ON clientes
+    USING (
+        CASE
+            WHEN fn_rol_permite_confidencial(current_setting('app.rol')) THEN true
+            WHEN current_setting('app.rol') = 'Recepcion' THEN true
+            WHEN current_setting('app.rol') = 'Mecanico' THEN NOT confidencial
+            ELSE false
+        END
+    );
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. CATÁLOGOS Y APOYO -->
+            <section id="catalogos" class="section-anchor space-y-8 mb-16">
+                <header class="flex items-baseline justify-between gap-4 pb-4 border-b border-line">
+                    <div>
+                        <p class="text-xs font-semibold tracking-wider text-faint uppercase">Sección 6</p>
+                        <h2 class="text-3xl font-bold text-foreground mt-1">Tablas de Catálogo y Apoyo (Mención Rápida)</h2>
+                    </div>
+                    <span class="badge" style="background:rgba(113,113,113,0.2);color:#71717a;border-color:rgba(113,113,113,0.3)">11 Tablas</span>
+                </header>
+
+                <div class="panel p-6 lg:p-8">
+                    <p class="text-muted mb-6">Estas tablas completan el esquema operando como catálogos, relaciones N:M y soporte logístico. Todas tienen PK <code>BIGSERIAL</code>, <code>activo BOOLEAN</code>, y timestamps con trigger <code>fn_set_updated_at</code>.</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-sky mb-2">mecanicos</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Catálogo de técnicos del taller</li>
+                                <li>Campos: nombre, especialidad, telefono, correo, activo</li>
+                                <li>Se liga a <code>usuarios</code> via <code>mecanico_id</code></li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-emerald mb-2">proveedores</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Proveedores nacionales/internacionales</li>
+                                <li>Datos fiscales (RFC, régimen, CP)</li>
+                                <li>Condiciones de pago, contacto, país</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-amber mb-2">servicios</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Catálogo de mano de obra estandarizada</li>
+                                <li>nombre, descripcion, precio_base, clave_sat, unidad</li>
+                                <li>Se usa para poblar <code>detalle_orden</code> tipo 'mano_obra'</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-purple-400 mb-2">refacciones</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Inventario de piezas</li>
+                                <li>numero_parte, stock_actual, stock_minimo, precio_venta, proveedor_id</li>
+                                <li>Trigger <code>trg_descuento_stock</code> descuenta al usar</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-orange-400 mb-2">compras</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Órdenes de compra a proveedores</li>
+                                <li>estado: 'Borrador','Enviada','Recibida','Cancelada'</li>
+                                <li>fecha_estimada, total, proveedor_id</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-cyan-400 mb-2">detalle_compra</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Líneas de compra (N:M compras ↔ refacciones)</li>
+                                <li>cantidad, precio_unitario, importe_total (STORED)</li>
+                                <li>Al recibir: incrementa <code>stock_actual</code></li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-rose-400 mb-2">polizas_seguro</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>1:1 con vehiculos</li>
+                                <li>numero_poliza, compania, fecha_inicio/fin, prima</li>
+                                <li><code>alerta_vencimiento</code> STORED (≤30 días)</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-indigo-400 mb-2">fotos_vehiculo</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Evidencia fotográfica por vehículo/orden</li>
+                                <li>url, tipo ('ingreso','proceso','entrega','danio')</li>
+                                <li>orden_id opcional, created_at</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-lime-400 mb-2">movimientos_inventario</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>Bitácora de stock: entrada/salida/ajuste</li>
+                                <li>refaccion_id, tipo, cantidad, motivo, usuario_id</li>
+                                <li>Trazabilidad completa de inventario</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-teal-400 mb-2">orden_mecanicos</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>N:M ordenes_servicio ↔ usuarios (mecánicos participantes)</li>
+                                <li>orden_id, mecanico_id, es_responsable (BOOLEAN)</li>
+                                <li>Permite múltiples mecánicos por orden</li>
+                            </ul>
+                        </div>
+                        <div class="panel p-4">
+                            <h4 class="font-semibold text-violet-400 mb-2">facturas</h4>
+                            <ul class="text-sm text-muted space-y-1 ml-4 list-disc">
+                                <li>1:1 con pagos (ya detallada en Sección 2)</li>
+                                <li>CFDI 4.0: serie, folio, uuid_timbre, status</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'dark',
+            themeVariables: {
+                primaryColor: '#121212',
+                primaryTextColor: '#f0f0f0',
+                primaryBorderColor: '#eab308',
+                lineColor: '#a0a0a0',
+                secondaryColor: '#1a1a1a',
+                tertiaryColor: '#0a0a0a',
+                background: 'transparent',
+                mainBkg: 'transparent',
+                secondBkg: '#121212',
+                tertiaryBkg: '#1a1a1a',
+                nodeTextColor: '#f0f0f0',
+                edgeLabelBackground: '#121212',
+                clusterBkg: '#121212',
+                clusterBorder: '#333',
+                fontFamily: 'Inter',
+                fontSize: '13px',
+            },
+            flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+            securityLevel: 'loose',
+        });
+
+        // Sidebar mobile
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('overlay');
+        const toggle = document.getElementById('sidebarToggle');
+        toggle.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('open');
+            toggle.setAttribute('aria-expanded', sidebar.classList.contains('open'));
+        });
+        overlay.addEventListener('click', () => {
+            sidebar.classList.remove('open');
+            overlay.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+        });
+        document.querySelectorAll('.toc-link').forEach(link => {
+            link.addEventListener('click', () => {
+                if (window.innerWidth < 1024) {
+                    sidebar.classList.remove('open');
+                    overlay.classList.remove('open');
+                    toggle.setAttribute('aria-expanded', 'false');
+                }
+            });
+        });
+
+        // Scroll spy
+        const sections = document.querySelectorAll('section[id]');
+        const navLinks = document.querySelectorAll('.toc-link');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const id = entry.target.getAttribute('id');
+                    navLinks.forEach(link => {
+                        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+                    });
+                }
+            });
+        }, { rootMargin: '-100px 0px -66% 0px', threshold: 0.1 });
+        sections.forEach(section => observer.observe(section));
+
+        // Smooth scroll
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+    </script>
+</body>
+</html>
