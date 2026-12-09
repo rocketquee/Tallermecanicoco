@@ -135,7 +135,7 @@ export function NuevoVehiculo() {
     setCargandoClientes(true)
     setErrorClientes(null)
 
-    listarClientes({ limit: 200 })
+    listarClientes({ limit: 100 })
       .then((datos) => {
         if (vigente) setClientes(datos)
       })

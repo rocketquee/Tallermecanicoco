@@ -83,7 +83,7 @@ export function Autorizaciones() {
     setCargando(true)
     setError(null)
 
-    listarAutorizaciones({ limit: 200 })
+    listarAutorizaciones({ limit: 100 })
       .then((respuesta) => {
         if (vigente) {
           setDatos(respuesta)

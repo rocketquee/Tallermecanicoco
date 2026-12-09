@@ -70,7 +70,7 @@ export function Facturacion() {
     try {
       const [historial, listas] = await Promise.all([
         listarFacturas(),
-        listarCobranza({ estado: 'Listo', limit: 200 }),
+        listarCobranza({ estado: 'Listo', limit: 100 }),
       ])
       setFacturas(historial)
       setOrdenes(listas)

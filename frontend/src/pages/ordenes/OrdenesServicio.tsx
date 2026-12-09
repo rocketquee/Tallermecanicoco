@@ -71,7 +71,7 @@ function VistaOrdenes() {
     setCargando(true)
     setError(null)
 
-    listarOrdenes({ estado: estado || undefined, limit: 200 })
+    listarOrdenes({ estado: estado || undefined, limit: 100 })
       .then((datos) => {
         if (vigente) {
           setOrdenes(datos)

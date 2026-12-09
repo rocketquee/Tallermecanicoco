@@ -88,10 +88,10 @@ export function Vehiculos() {
     setError(null)
 
     Promise.all([
-      listarVehiculos({ limit: 200 }),
+      listarVehiculos({ limit: 100 }),
       // El endpoint de vehiculos devuelve cliente_id; se consulta el
       // directorio para resolver el nombre del dueño en la tabla.
-      listarClientes({ incluir_inactivos: true, limit: 200 }),
+      listarClientes({ incluir_inactivos: true, limit: 100 }),
     ])
       .then(([datosVehiculos, datosClientes]) => {
         if (!vigente) {

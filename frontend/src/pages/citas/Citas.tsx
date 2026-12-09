@@ -81,7 +81,7 @@ export function Citas() {
   // Cargar clientes y marcas al montar
   useEffect(() => {
     Promise.all([
-      listarClientes({ limit: 200 }).catch(() => []),
+      listarClientes({ limit: 100 }).catch(() => []),
       listarMarcas({ solo_activas: true }).catch(() => []),
     ]).then(([cli, mar]) => {
       setClientes(cli)
@@ -136,7 +136,7 @@ export function Citas() {
         desde: semanaInicio.toISOString(),
         hasta: semanaFin.toISOString(),
         incluir_inactivos: false,
-        limit: 200,
+        limit: 100,
       })
       setCitas(datos)
     } catch (fallo) {

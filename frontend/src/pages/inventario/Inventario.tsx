@@ -106,7 +106,7 @@ export function Inventario() {
 
   useEffect(() => {
     if (usuario?.rol !== 'Administrador') return
-    listarProveedores({ limit: 200 })
+    listarProveedores({ limit: 100 })
       .then(setProveedores)
       .catch(() => setProveedores([]))
   }, [usuario?.rol])
@@ -120,7 +120,7 @@ export function Inventario() {
     setCargando(true)
     setError(null)
 
-    listarInventario({ limit: 200 })
+    listarInventario({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setRefacciones(datos)

@@ -70,7 +70,7 @@ export function Pagos() {
     setCargando(true)
     setError(null)
 
-    listarCobranza({ limit: 200 })
+    listarCobranza({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setFilas(datos)

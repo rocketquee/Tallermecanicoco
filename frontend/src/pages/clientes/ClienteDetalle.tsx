@@ -306,7 +306,7 @@ export function ClienteDetalle() {
     try {
       const [datosCliente, datosOrdenes] = await Promise.all([
         obtenerCliente(clienteId),
-        listarOrdenes({ cliente_id: clienteId, limit: 200 }),
+        listarOrdenes({ cliente_id: clienteId, limit: 100 }),
       ])
       setCliente(datosCliente)
       setOrdenes(datosOrdenes)

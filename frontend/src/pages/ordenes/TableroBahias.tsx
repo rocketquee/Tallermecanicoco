@@ -193,7 +193,7 @@ export function TableroBahias() {
     setCargando(true)
     setError(null)
 
-    listarOrdenes({ limit: 200 })
+    listarOrdenes({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setOrdenes(datos)

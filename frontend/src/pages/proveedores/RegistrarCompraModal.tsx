@@ -101,7 +101,7 @@ export function RegistrarCompraModal({
     setCargandoRefacciones(true)
     setErrorRefacciones(null)
 
-    listarInventario({ limit: 200 })
+    listarInventario({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setRefacciones(datos)

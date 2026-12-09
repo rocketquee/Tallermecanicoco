@@ -41,7 +41,7 @@ export function NuevaOrden() {
     setCargando(true)
     setErrorCarga(null)
 
-    Promise.all([listarClientes({ limit: 200 }), listarVehiculos({ limit: 200 })])
+    Promise.all([listarClientes({ limit: 100 }), listarVehiculos({ limit: 100 })])
       .then(([listaClientes, listaVehiculos]) => {
         if (!vigente) {
           return

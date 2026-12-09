@@ -170,7 +170,7 @@ export function Proveedores() {
     setCargandoProveedores(true)
     setErrorProveedores(null)
 
-    listarProveedores({ limit: 200 })
+    listarProveedores({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setProveedores(datos)
@@ -204,7 +204,7 @@ export function Proveedores() {
     setCargandoCompras(true)
     setErrorCompras(null)
 
-    listarCompras({ limit: 200 })
+    listarCompras({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setCompras(datos)

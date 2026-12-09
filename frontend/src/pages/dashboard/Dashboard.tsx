@@ -178,10 +178,10 @@ export function Dashboard() {
     setError(null)
 
     Promise.allSettled([
-      listarOrdenes({ limit: 200 }),
-      listarClientes({ limit: 200 }),
-      listarVehiculos({ limit: 200 }),
-      listarRefacciones({ disponibles: false, limit: 200 }),
+      listarOrdenes({ limit: 100 }),
+      listarClientes({ limit: 100 }),
+      listarVehiculos({ limit: 100 }),
+      listarRefacciones({ disponibles: false, limit: 100 }),
     ])
       .then(([resOrdenes, resClientes, resVehiculos, resRefacciones]) => {
         if (!vigente) {

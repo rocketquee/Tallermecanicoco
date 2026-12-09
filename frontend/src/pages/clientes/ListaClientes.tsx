@@ -73,9 +73,9 @@ export function ListaClientes() {
         q: busquedaAplicada || undefined,
         categoria: categoria || undefined,
         incluir_inactivos: incluirInactivos,
-        limit: 200,
+        limit: 100,
       }),
-      listarVehiculos({ limit: 500 }),
+      listarVehiculos({ limit: 100 }),
     ])
       .then(([datosClientes, datosVehiculos]) => {
         if (!vigente) {

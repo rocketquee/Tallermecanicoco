@@ -83,7 +83,7 @@ export function RegistrarAvanceModal({ orden, onCerrar, onGuardado }: Props) {
     setCargandoCatalogo(true)
     setErrorCatalogo(null)
 
-    listarRefacciones({ disponibles: true, limit: 200 })
+    listarRefacciones({ disponibles: true, limit: 100 })
       .then((datos) => {
         if (vigente) {
           setCatalogo(datos)
@@ -113,7 +113,7 @@ export function RegistrarAvanceModal({ orden, onCerrar, onGuardado }: Props) {
     setCargandoServicios(true)
     setErrorServicios(null)
 
-    listarServicios({ limit: 200 })
+    listarServicios({ limit: 100 })
       .then((datos) => {
         if (vigente) {
           setServicios(datos)
