@@ -10,7 +10,7 @@ import {
 } from '../../components/clientes/EtiquetasCliente'
 import { FormularioCliente } from '../../components/clientes/FormularioCliente'
 import { actualizarCliente, obtenerCliente } from '../../services/clientes'
-import { listarOrdenes } from '../../services/ordenes'
+import { listarTodasLasOrdenes } from '../../services/ordenes'
 import { mensajeDeError } from '../../services/errores'
 import { obtenerUsuario } from '../../services/sesion'
 import type {
@@ -306,7 +306,7 @@ export function ClienteDetalle() {
     try {
       const [datosCliente, datosOrdenes] = await Promise.all([
         obtenerCliente(clienteId),
-        listarOrdenes({ cliente_id: clienteId, limit: 100 }),
+        listarTodasLasOrdenes({ cliente_id: clienteId }),
       ])
       setCliente(datosCliente)
       setOrdenes(datosOrdenes)

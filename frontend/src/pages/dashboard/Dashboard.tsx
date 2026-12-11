@@ -37,10 +37,10 @@ import { EtiquetaOrden } from '../../components/ui/EtiquetaOrden'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { diasEntre, formatearFechaCorta, formatearMoneda } from '../../lib/formato'
-import { listarClientes } from '../../services/clientes'
+import { listarTodosLosClientes } from '../../services/clientes'
 import { listarRefacciones } from '../../services/refacciones'
-import { listarOrdenes } from '../../services/ordenes'
-import { listarVehiculos } from '../../services/vehiculos'
+import { listarTodasLasOrdenes } from '../../services/ordenes'
+import { listarTodosLosVehiculos } from '../../services/vehiculos'
 import type { Cliente } from '../../types/clientes'
 import type { RefaccionDisponible } from '../../types/inventario'
 import type { EstadoOrden, Orden } from '../../types/ordenes'
@@ -178,9 +178,9 @@ export function Dashboard() {
     setError(null)
 
     Promise.allSettled([
-      listarOrdenes({ limit: 100 }),
-      listarClientes({ limit: 100 }),
-      listarVehiculos({ limit: 100 }),
+      listarTodasLasOrdenes(),
+      listarTodosLosClientes(),
+      listarTodosLosVehiculos(),
       listarRefacciones({ disponibles: false, limit: 100 }),
     ])
       .then(([resOrdenes, resClientes, resVehiculos, resRefacciones]) => {

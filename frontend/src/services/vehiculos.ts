@@ -35,6 +35,39 @@ export async function listarVehiculos(
   return data
 }
 
+/**
+ * Carga el catalogo completo de vehiculos recorriendo la paginacion del
+ * backend. Se usa en selectores para que ningun vehiculo quede fuera por el
+ * limite de la primera pagina.
+ */
+export async function listarTodosLosVehiculos(
+  filtros: Omit<FiltrosVehiculos, 'skip' | 'limit'> = {},
+): Promise<Vehiculo[]> {
+  const tamanoPagina = 200
+  const todos: Vehiculo[] = []
+  let skip = 0
+
+  while (true) {
+    const pagina = await listarVehiculos({
+      ...filtros,
+      skip,
+      limit: tamanoPagina,
+    })
+    todos.push(...pagina)
+
+    if (pagina.length < tamanoPagina) {
+      break
+    }
+    skip += tamanoPagina
+
+    if (skip >= 5000) {
+      break
+    }
+  }
+
+  return todos
+}
+
 /** Registra un vehiculo. Solo Administrador y Recepcion. */
 export async function crearVehiculo(
   payload: VehiculoPayload,

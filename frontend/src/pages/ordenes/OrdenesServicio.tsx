@@ -11,7 +11,7 @@ import { EtiquetaOrden } from '../../components/ui/EtiquetaOrden'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
 import { formatearFechaCorta, formatearMoneda } from '../../lib/formato'
-import { listarOrdenes } from '../../services/ordenes'
+import { listarTodasLasOrdenes } from '../../services/ordenes'
 import { mensajeDeError } from '../../services/errores'
 import { ESTADOS_ORDEN } from '../../types/ordenes'
 import type { EstadoOrden, Orden } from '../../types/ordenes'
@@ -62,16 +62,28 @@ function VistaOrdenes() {
   const [ordenes, setOrdenes] = useState<Orden[]>([])
   const [estado, setEstado] = useState<'' | EstadoOrden>('')
   const [busqueda, setBusqueda] = useState('')
+  const [busquedaAplicada, setBusquedaAplicada] = useState('')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
+
+  // La busqueda se envia al backend con un pequeno retraso para no saturarlo.
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => {
+      setBusquedaAplicada(busqueda.trim())
+    }, 350)
+    return () => window.clearTimeout(temporizador)
+  }, [busqueda])
 
   useEffect(() => {
     let vigente = true
     setCargando(true)
     setError(null)
 
-    listarOrdenes({ estado: estado || undefined, limit: 100 })
+    listarTodasLasOrdenes({
+      q: busquedaAplicada || undefined,
+      estado: estado || undefined,
+    })
       .then((datos) => {
         if (vigente) {
           setOrdenes(datos)
@@ -94,22 +106,10 @@ function VistaOrdenes() {
     return () => {
       vigente = false
     }
-  }, [estado, recarga])
+  }, [busquedaAplicada, estado, recarga])
 
-  const ordenesFiltradas = useMemo(() => {
-    const texto = busqueda.trim().toLowerCase()
-    if (!texto) {
-      return ordenes
-    }
-    return ordenes.filter((orden) =>
-      [
-        String(orden.id),
-        orden.cliente_nombre,
-        orden.vehiculo_placas,
-        orden.mecanico_nombre ?? '',
-      ].some((valor) => valor.toLowerCase().includes(texto)),
-    )
-  }, [ordenes, busqueda])
+  // El backend ya aplica el filtro de busqueda contra la base de datos.
+  const ordenesFiltradas = ordenes
 
   const enTaller = useMemo(
     () =>
@@ -340,8 +340,9 @@ function VistaOrdenes() {
 
         {!cargando && !error && ordenesFiltradas.length > 0 && (
           <p className="border-t border-line px-4 py-3 text-[11px] text-faint sm:px-5">
-            Se muestran hasta 200 órdenes. Usa la búsqueda o la etapa para
-            acotar el resultado.
+            Resultados consultados directamente en la base de datos. La
+            búsqueda cubre ID, cliente, placas y responsable, sin distinguir
+            mayúsculas ni acentos.
           </p>
         )}
       </Panel>

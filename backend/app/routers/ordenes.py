@@ -31,6 +31,7 @@ from sqlalchemy import Select, false, or_, select
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.busqueda import columna_sin_acentos, sin_acentos
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.db_errors import error_bd_a_http
@@ -270,7 +271,9 @@ def _mecanico_activo(db: Session, mecanico_id: int) -> Mecanico:
     response_model=list[OrdenOut],
     summary="Listar ordenes",
     description=(
-        "Listado paginado y filtrable. Un Mecanico solo ve sus ordenes "
+        "Listado paginado y filtrable contra la base de datos. La busqueda "
+        "``q`` cubre ID, cliente, placas y responsable, sin distinguir "
+        "mayusculas ni acentos. Un Mecanico solo ve sus ordenes "
         "(responsable o participante activo), sin totales y con el cliente "
         "confidencial enmascarado."
     ),
@@ -278,6 +281,14 @@ def _mecanico_activo(db: Session, mecanico_id: int) -> Mecanico:
 def listar_ordenes(
     usuario: UsuarioActual,
     db: Session = Depends(get_db),
+    q: Annotated[
+        str | None,
+        Query(
+            min_length=1,
+            max_length=150,
+            description="Busca por ID, cliente, placas o responsable",
+        ),
+    ] = None,
     estado: Annotated[
         EstadoOrden | None, Query(description="Filtra por etapa de la orden")
     ] = None,
@@ -304,6 +315,25 @@ def listar_ordenes(
         stmt = stmt.where(OrdenServicio.cliente_id == cliente_id)
     if mecanico_id is not None:
         stmt = stmt.where(OrdenServicio.mecanico_id == mecanico_id)
+
+    if q and q.strip():
+        # La busqueda se resuelve en PostgreSQL: no depende de cuantas ordenes
+        # haya cargado el frontend (antes solo filtraba las primeras 100).
+        texto = _sin_acentos(q.strip())
+        patron = f"%{texto}%"
+        criterios = [
+            _columna_sin_acentos(Cliente.nombre).like(patron),
+            _columna_sin_acentos(Vehiculo.placas).like(patron),
+            _columna_sin_acentos(Mecanico.nombre).like(patron),
+        ]
+        if texto.isdigit():
+            criterios.append(OrdenServicio.id == int(texto))
+        stmt = (
+            stmt.outerjoin(Cliente, OrdenServicio.cliente_id == Cliente.id)
+            .outerjoin(Vehiculo, OrdenServicio.vehiculo_id == Vehiculo.id)
+            .outerjoin(Mecanico, OrdenServicio.mecanico_id == Mecanico.id)
+            .where(or_(*criterios))
+        )
 
     stmt = _solo_sus_ordenes(stmt, usuario)
     stmt = (

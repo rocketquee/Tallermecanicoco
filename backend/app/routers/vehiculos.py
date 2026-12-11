@@ -31,6 +31,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.busqueda import columna_sin_acentos, sin_acentos
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.db_errors import confirmar_transaccion
@@ -189,13 +190,14 @@ def listar_vehiculos(
     if cliente_id is not None:
         stmt = stmt.where(Vehiculo.cliente_id == cliente_id)
     if q:
-        patron = f"%{q.strip()}%"
+        # Busqueda en la BD sin distinguir mayusculas ni acentos.
+        patron = f"%{sin_acentos(q.strip())}%"
         stmt = stmt.where(
             or_(
-                Vehiculo.placas.ilike(patron),
-                Vehiculo.vin.ilike(patron),
-                Vehiculo.marca.ilike(patron),
-                Vehiculo.modelo.ilike(patron),
+                columna_sin_acentos(Vehiculo.placas).like(patron),
+                columna_sin_acentos(Vehiculo.vin).like(patron),
+                columna_sin_acentos(Vehiculo.marca).like(patron),
+                columna_sin_acentos(Vehiculo.modelo).like(patron),
             )
         )
     stmt = stmt.order_by(Vehiculo.placas, Vehiculo.id).offset(skip).limit(limit)

@@ -7,6 +7,7 @@ import type {
 import api from './api'
 
 export interface FiltrosOrdenes {
+  q?: string
   estado?: EstadoOrden
   cliente_id?: number
   mecanico_id?: number
@@ -19,6 +20,7 @@ export interface FiltrosOrdenes {
 export interface OrdenCreadaPayload {
   cliente_id: number
   vehiculo_id: number
+  mecanico_id?: number | null
   falla_reportada?: string | null
 }
 
@@ -28,6 +30,40 @@ export async function listarOrdenes(
 ): Promise<Orden[]> {
   const { data } = await api.get<Orden[]>('/ordenes', { params: filtros })
   return data
+}
+
+/**
+ * Carga todas las ordenes visibles recorriendo la paginacion del backend
+ * (maximo 200 por pagina). Antes las pantallas pedian solo 100 y las ordenes
+ * mas antiguas quedaban fuera del listado y de la busqueda.
+ */
+export async function listarTodasLasOrdenes(
+  filtros: Omit<FiltrosOrdenes, 'skip' | 'limit'> = {},
+): Promise<Orden[]> {
+  const tamanoPagina = 200
+  const todas: Orden[] = []
+  let skip = 0
+
+  while (true) {
+    const pagina = await listarOrdenes({
+      ...filtros,
+      skip,
+      limit: tamanoPagina,
+    })
+    todas.push(...pagina)
+
+    if (pagina.length < tamanoPagina) {
+      break
+    }
+    skip += tamanoPagina
+
+    // Tope de seguridad para no quedar en un bucle infinito.
+    if (skip >= 5000) {
+      break
+    }
+  }
+
+  return todas
 }
 
 /** Registra una orden nueva. Solo Administrador y Recepción. */

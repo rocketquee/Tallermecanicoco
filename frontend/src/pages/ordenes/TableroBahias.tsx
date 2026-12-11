@@ -21,7 +21,7 @@ import {
   PROGRESO_POR_ETAPA,
 } from '../../lib/ordenes-taller'
 import { mensajeDeError } from '../../services/errores'
-import { listarOrdenes } from '../../services/ordenes'
+import { listarTodasLasOrdenes } from '../../services/ordenes'
 import type { EstadoOrden, Orden } from '../../types/ordenes'
 import { RegistrarAvanceModal } from './RegistrarAvanceModal'
 
@@ -193,7 +193,7 @@ export function TableroBahias() {
     setCargando(true)
     setError(null)
 
-    listarOrdenes({ limit: 100 })
+    listarTodasLasOrdenes()
       .then((datos) => {
         if (vigente) {
           setOrdenes(datos)

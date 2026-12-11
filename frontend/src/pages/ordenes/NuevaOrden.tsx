@@ -9,11 +9,13 @@ import { clasesBoton } from '../../components/ui/estilosBoton'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { formatearMoneda } from '../../lib/formato'
-import { listarClientes } from '../../services/clientes'
+import { listarTodosLosClientes } from '../../services/clientes'
 import { mensajeDeError } from '../../services/errores'
+import { listarMecanicos } from '../../services/mecanicos'
 import { crearOrden } from '../../services/ordenes'
-import { listarVehiculos } from '../../services/vehiculos'
+import { listarTodosLosVehiculos } from '../../services/vehiculos'
 import type { Cliente } from '../../types/clientes'
+import type { Mecanico } from '../../types/mecanicos'
 import type { Vehiculo } from '../../types/vehiculos'
 
 /**
@@ -25,12 +27,14 @@ export function NuevaOrden() {
 
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([])
+  const [mecanicos, setMecanicos] = useState<Mecanico[]>([])
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
 
   const [clienteId, setClienteId] = useState('')
   const [vehiculoId, setVehiculoId] = useState('')
+  const [mecanicoId, setMecanicoId] = useState('')
   const [falla, setFalla] = useState('')
 
   const [guardando, setGuardando] = useState(false)
@@ -41,13 +45,18 @@ export function NuevaOrden() {
     setCargando(true)
     setErrorCarga(null)
 
-    Promise.all([listarClientes({ limit: 100 }), listarVehiculos({ limit: 100 })])
-      .then(([listaClientes, listaVehiculos]) => {
+    Promise.all([
+      listarTodosLosClientes(),
+      listarTodosLosVehiculos(),
+      listarMecanicos(),
+    ])
+      .then(([listaClientes, listaVehiculos, listaMecanicos]) => {
         if (!vigente) {
           return
         }
         setClientes(listaClientes)
         setVehiculos(listaVehiculos)
+        setMecanicos(listaMecanicos.filter((mecanico) => mecanico.activo))
       })
       .catch((fallo: unknown) => {
         if (vigente) {
@@ -100,6 +109,7 @@ export function NuevaOrden() {
       const orden = await crearOrden({
         cliente_id: Number(clienteId),
         vehiculo_id: Number(vehiculoId),
+        mecanico_id: mecanicoId ? Number(mecanicoId) : null,
         falla_reportada: falla.trim() || null,
       })
       navegar(`/ordenes/${orden.id}`, {
@@ -198,6 +208,35 @@ export function NuevaOrden() {
                 </option>
               ))}
             </CampoSelect>
+
+            <CampoSelect
+              etiqueta="Mecánico responsable (opcional)"
+              id="mecanico"
+              value={mecanicoId}
+              disabled={cargando || guardando}
+              onChange={(evento) => setMecanicoId(evento.target.value)}
+            >
+              <option value="" className="bg-panel">
+                {mecanicos.length === 0
+                  ? 'No hay mecánicos activos'
+                  : 'Sin asignar por ahora'}
+              </option>
+              {mecanicos.map((mecanico) => (
+                <option
+                  key={mecanico.id}
+                  value={mecanico.id}
+                  className="bg-panel"
+                >
+                  {mecanico.nombre}
+                  {mecanico.especialidad ? ` · ${mecanico.especialidad}` : ''}
+                </option>
+              ))}
+            </CampoSelect>
+            <p className="text-[11px] leading-5 text-faint">
+              El mecánico asignado verá la orden en su tablero de bahías. Si
+              se deja sin asignar, solo Administrador y Recepción la verán
+              hasta que se le asigne un responsable.
+            </p>
 
             {clienteId && vehiculosDelCliente.length === 0 ? (
               <p className="rounded-panel border border-amber-400/30 bg-amber-400/5 px-3 py-2.5 text-[11.5px] leading-5 text-amber-200">

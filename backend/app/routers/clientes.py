@@ -29,6 +29,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.busqueda import columna_sin_acentos, sin_acentos
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.db_errors import confirmar_transaccion
@@ -115,13 +116,14 @@ def listar_clientes(
     if categoria is not None:
         stmt = stmt.where(Cliente.categoria == categoria)
     if q:
-        patron = f"%{q.strip()}%"
+        # Busqueda en la BD sin distinguir mayusculas ni acentos.
+        patron = f"%{sin_acentos(q.strip())}%"
         stmt = stmt.where(
             or_(
-                Cliente.nombre.ilike(patron),
-                Cliente.correo.ilike(patron),
-                Cliente.telefono1.ilike(patron),
-                Cliente.telefono2.ilike(patron),
+                columna_sin_acentos(Cliente.nombre).like(patron),
+                columna_sin_acentos(Cliente.correo).like(patron),
+                columna_sin_acentos(Cliente.telefono1).like(patron),
+                columna_sin_acentos(Cliente.telefono2).like(patron),
             )
         )
     stmt = stmt.order_by(Cliente.nombre, Cliente.id).offset(skip).limit(limit)
