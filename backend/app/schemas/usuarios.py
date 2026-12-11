@@ -33,6 +33,7 @@ class UsuarioCreateIn(BaseModel):
     rol: RolUsuario
     mecanico_id: Optional[int] = Field(None, gt=0)
     activo: bool = Field(True, description="Estado activo del usuario (por defecto True)")
+    activo: bool = Field(True, description="Estado activo del usuario (por defecto True)")
 
     @field_validator("nombre", "correo", mode="before")
     @classmethod
