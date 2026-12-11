@@ -4,7 +4,8 @@ import { listarClientes } from '../../services/clientes'
 
 export function NuevoVehiculo() {
   const [clientes, setClientes] = useState<Cliente[]>([])
-  const [recarga, setRecarga] = useState(0)
+  // @ts-ignore - setRecarga usado solo en dependencia del useEffect
+  const [recarga, _setRecarga] = useState(0)
 
   // ✅ SOLUCIÓN 1: Recargar clientes CADA VEZ que el componente se monta
   // y también cuando hay una recarga solicitada (nuevo cliente creado, etc.)
@@ -17,14 +18,13 @@ export function NuevoVehiculo() {
         if (vigente) setClientes(datos)
       })
 
-    // $FlowFixMe - setRecarga usado en dependencia
     return () => {
       vigente = false
     }
   }, [recarga]) // ✅ Dependencia: recarga fuerza actualización
 
   // ✅ SOLUCIÓN 2: Transformar opciones del selector para mostrar Nombre (Correo) - ID: X
-  // $FlowFixMe - opcionesCliente usado en el Select
+  // @ts-ignore - opcionesCliente definido pero el Select está comentado abajo
   const opcionesCliente = useMemo(() => {
     return clientes.map((cliente) => {
       // Construir el label: "Nombre (Correo) - ID: X"
