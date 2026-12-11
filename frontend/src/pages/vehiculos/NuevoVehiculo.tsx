@@ -24,7 +24,7 @@ export function NuevoVehiculo() {
   }, [recarga]) // ✅ Dependencia: recarga fuerza actualización
 
   // ✅ SOLUCIÓN 2: Transformar opciones del selector para mostrar Nombre (Correo) - ID: X
-  // @ts-ignore - opcionesCliente definido pero el Select está comentado abajo
+  // @ts-ignore - opcionesCliente usado en el Select a continuación
   const opcionesCliente = useMemo(() => {
     return clientes.map((cliente) => {
       // Construir el label: "Nombre (Correo) - ID: X"
@@ -40,5 +40,19 @@ export function NuevoVehiculo() {
     })
   }, [clientes])
 
-  return null
+  return (
+    <div>
+      <h2>Nuevo Vehículo</h2>
+      <label>Cliente dueño</label>
+      <select>
+        <option value="">Seleccionar cliente</option>
+        {opcionesCliente.map((opcion) => (
+          <option key={opcion.value} value={opcion.value}>
+            {opcion.label}
+          </option>
+        ))}
+      </select>
+      {/* Resto del formulario */}
+    </div>
+  )
 }
