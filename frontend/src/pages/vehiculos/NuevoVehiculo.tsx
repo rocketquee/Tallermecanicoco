@@ -10,7 +10,7 @@ import { clasesBoton } from '../../components/ui/estilosBoton'
 import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
-import { listarClientes } from '../../services/clientes'
+import { listarTodosLosClientes } from '../../services/clientes'
 import {
   listarMarcas,
   listarModelos,
@@ -75,6 +75,7 @@ export function NuevoVehiculo() {
   const [cargandoClientes, setCargandoClientes] = useState(true)
   const [errorClientes, setErrorClientes] = useState<string | null>(null)
   const [recargaClientes, setRecargaClientes] = useState(0)
+  const [busquedaCliente, setBusquedaCliente] = useState('')
 
   // Catálogo marcas
   const [marcas, setMarcas] = useState<CatalogoMarca[]>([])
@@ -136,7 +137,7 @@ export function NuevoVehiculo() {
     setCargandoClientes(true)
     setErrorClientes(null)
 
-    listarClientes({ limit: 100 })
+    listarTodosLosClientes()
       .then((datos) => {
         if (vigente) setClientes(datos)
       })
@@ -155,6 +156,37 @@ export function NuevoVehiculo() {
       vigente = false
     }
   }, [recargaClientes])
+
+  // Filtro local del selector: nombre, correo, teléfono o ID. Mantiene visible
+  // al cliente ya elegido aunque no coincida con el texto de búsqueda.
+  const clientesFiltrados = (() => {
+    const texto = busquedaCliente.trim().toLowerCase()
+    if (!texto) {
+      return clientes
+    }
+
+    const coincidencias = clientes.filter((cliente) =>
+      [
+        cliente.nombre,
+        cliente.correo ?? '',
+        cliente.telefono1 ?? '',
+        cliente.telefono2 ?? '',
+        String(cliente.id),
+      ].some((valor) => valor.toLowerCase().includes(texto)),
+    )
+
+    const seleccionado = clientes.find(
+      (cliente) => String(cliente.id) === clienteId,
+    )
+    if (
+      seleccionado &&
+      !coincidencias.some((cliente) => cliente.id === seleccionado.id)
+    ) {
+      coincidencias.unshift(seleccionado)
+    }
+
+    return coincidencias
+  })()
 
   // Cargar marcas
   useEffect(() => {
@@ -381,6 +413,24 @@ export function NuevoVehiculo() {
           />
           <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
             <div className="sm:col-span-2">
+              <CampoTexto
+                id="vehiculo-buscar-cliente"
+                etiqueta="Buscar cliente"
+                type="search"
+                value={busquedaCliente}
+                onChange={(e) => setBusquedaCliente(e.target.value)}
+                placeholder="Nombre, correo, teléfono o ID"
+                autoComplete="off"
+                disabled={cargandoClientes || guardando}
+              />
+              <p className="mt-1.5 text-[11px] text-faint">
+                {cargandoClientes
+                  ? 'Cargando directorio…'
+                  : `${clientesFiltrados.length} de ${clientes.length} clientes`}
+              </p>
+            </div>
+
+            <div className="sm:col-span-2">
               <CampoSelect
                 id="vehiculo-cliente"
                 etiqueta="Cliente dueño *"
@@ -391,7 +441,7 @@ export function NuevoVehiculo() {
                 <option value="">
                   {cargandoClientes ? 'Cargando clientes…' : 'Selecciona un cliente'}
                 </option>
-                {clientes.map((cliente) => (
+                {clientesFiltrados.map((cliente) => (
                   <option key={cliente.id} value={cliente.id}>
                     {cliente.correo
                       ? `${cliente.nombre} (${cliente.correo}) - ID: ${cliente.id}`
@@ -399,6 +449,13 @@ export function NuevoVehiculo() {
                   </option>
                 ))}
               </CampoSelect>
+              {!cargandoClientes &&
+                clientes.length > 0 &&
+                clientesFiltrados.length === 0 && (
+                  <p className="mt-1.5 text-[11px] text-amber-300">
+                    Ningún cliente coincide con “{busquedaCliente.trim()}”.
+                  </p>
+                )}
             </div>
 
             <CampoTexto

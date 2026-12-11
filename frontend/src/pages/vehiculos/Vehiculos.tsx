@@ -8,7 +8,7 @@ import { EncabezadoPagina } from '../../components/ui/EncabezadoPagina'
 import { EstadoTabla } from '../../components/ui/EstadoTabla'
 import { Panel, PanelCabecera } from '../../components/ui/Panel'
 import { useAuth } from '../../context/useAuth'
-import { listarClientes } from '../../services/clientes'
+import { listarTodosLosClientes } from '../../services/clientes'
 import { mensajeDeError } from '../../services/errores'
 import { listarVehiculos } from '../../services/vehiculos'
 import type { Cliente } from '../../types/clientes'
@@ -91,7 +91,7 @@ export function Vehiculos() {
       listarVehiculos({ limit: 100 }),
       // El endpoint de vehiculos devuelve cliente_id; se consulta el
       // directorio para resolver el nombre del dueño en la tabla.
-      listarClientes({ incluir_inactivos: true, limit: 100 }),
+      listarTodosLosClientes({ incluir_inactivos: true }),
     ])
       .then(([datosVehiculos, datosClientes]) => {
         if (!vigente) {
