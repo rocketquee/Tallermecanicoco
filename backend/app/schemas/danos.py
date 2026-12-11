@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class DanoVehiculoBase(BaseModel):
@@ -14,6 +14,13 @@ class DanoVehiculoBase(BaseModel):
     descripcion: Optional[str] = Field(None, max_length=255)
     es_previo: bool = Field(True, description="True = daño preexistente al ingreso, False = detectado en taller")
     foto_id: Optional[int] = Field(None, gt=0, description="Foto de evidencia (opcional)")
+
+    @field_validator("es_previo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
 
 class DanoVehiculoCreate(DanoVehiculoBase):
@@ -31,6 +38,13 @@ class DanoVehiculoUpdate(BaseModel):
     es_previo: Optional[bool] = None
     foto_id: Optional[int] = Field(None, gt=0)
     activo: Optional[bool] = None
+
+    @field_validator("es_previo", "activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
 
 class DanoVehiculoOut(DanoVehiculoBase):

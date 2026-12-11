@@ -35,6 +35,8 @@ class RefaccionDisponibleOut(BaseModel):
     es_especial: bool
     activo: bool
     proveedor_id: Optional[int] = None
+    clave_prod_serv: Optional[str] = None
+    clave_unidad: Optional[str] = None
 
 
 class RefaccionCreateIn(BaseModel):
@@ -54,15 +56,24 @@ class RefaccionCreateIn(BaseModel):
     stock_minimo: int = Field(2, ge=0, le=999999)
     precio_costo: Decimal = Field(..., ge=0, max_digits=12, decimal_places=2)
     precio_venta: Decimal = Field(..., ge=0, max_digits=12, decimal_places=2)
+    clave_prod_serv: Optional[str] = Field(None, max_length=8)
+    clave_unidad: Optional[str] = Field(None, max_length=3)
     proveedor_id: Optional[int] = Field(None, gt=0)
 
-    @field_validator("nombre", "marca", mode="before")
+    @field_validator("nombre", "marca", "clave_prod_serv", "clave_unidad", mode="before")
     @classmethod
     def _limpiar_texto(cls, valor: object) -> object:
         if isinstance(valor, str):
             valor = " ".join(valor.split())
             return valor or None
         return valor
+
+    @field_validator("es_especial", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
 
 class RefaccionUpdateIn(BaseModel):
@@ -79,16 +90,25 @@ class RefaccionUpdateIn(BaseModel):
     precio_venta: Optional[Decimal] = Field(
         None, ge=0, max_digits=12, decimal_places=2
     )
+    clave_prod_serv: Optional[str] = Field(None, max_length=8)
+    clave_unidad: Optional[str] = Field(None, max_length=3)
     proveedor_id: Optional[int] = Field(None, gt=0)
     activo: Optional[bool] = Field(None, description="Borrado logico (SEG-07)")
 
-    @field_validator("nombre", "marca", mode="before")
+    @field_validator("nombre", "marca", "clave_prod_serv", "clave_unidad", mode="before")
     @classmethod
     def _limpiar_texto(cls, valor: object) -> object:
         if isinstance(valor, str):
             valor = " ".join(valor.split())
             return valor or None
         return valor
+
+    @field_validator("es_especial", "activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
     @model_validator(mode="after")
     def _rechazar_nulos_obligatorios(self) -> "RefaccionUpdateIn":

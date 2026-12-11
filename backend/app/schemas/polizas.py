@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class PolizaCreateIn(BaseModel):
@@ -13,6 +13,14 @@ class PolizaCreateIn(BaseModel):
     vigencia_inicio: date
     vigencia_fin: date
     cobertura: Optional[str] = None
+
+    @field_validator("aseguradora", "numero_poliza", "cobertura", mode="before")
+    @classmethod
+    def _limpiar_texto(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = " ".join(valor.split())
+            return valor or None
+        return valor
 
     @model_validator(mode="after")
     def _validar_vigencia(self) -> "PolizaCreateIn":
@@ -29,6 +37,21 @@ class PolizaUpdateIn(BaseModel):
     vigencia_fin: Optional[date] = None
     cobertura: Optional[str] = None
     activo: Optional[bool] = None
+
+    @field_validator("aseguradora", "numero_poliza", "cobertura", mode="before")
+    @classmethod
+    def _limpiar_texto(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = " ".join(valor.split())
+            return valor or None
+        return valor
+
+    @field_validator("activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
 
 class PolizaOut(BaseModel):

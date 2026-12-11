@@ -11,6 +11,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     SmallInteger,
@@ -40,9 +41,7 @@ class EncuestaSatisfaccion(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     orden_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey(

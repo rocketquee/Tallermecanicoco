@@ -22,6 +22,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import Bitacora, Mecanico, OrdenServicio, OrdenMecanico, TiempoTrabajo
 from app.schemas.tiempos import (
@@ -82,10 +83,17 @@ def _mecanico_del_usuario(db: Session, usuario: UsuarioActual) -> Mecanico:
     return mecanico
 
 
+def _ahora_naive_utc() -> datetime:
+    """PostgreSQL TIMESTAMP guarda fechas naive; evitamos mezclar naive/aware."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def _calcular_duracion_segundos(inicio: datetime, fin: datetime | None) -> int | None:
     if fin is None:
         return None
-    delta = fin - inicio
+    inicio_n = inicio.replace(tzinfo=None) if inicio.tzinfo else inicio
+    fin_n = fin.replace(tzinfo=None) if fin.tzinfo else fin
+    delta = fin_n - inicio_n
     return int(delta.total_seconds())
 
 
@@ -147,7 +155,7 @@ def iniciar_tiempo(
         orden_id=orden_id,
         mecanico_id=mecanico.id,
         tarea=payload.tarea,
-        inicio=datetime.now(timezone.utc),
+        inicio=_ahora_naive_utc(),
     )
     db.add(tiempo)
 
@@ -172,7 +180,7 @@ def iniciar_tiempo(
         ) from exc
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo iniciar el cronómetro") from exc
+        raise error_bd_a_http(exc, "No se pudo iniciar el cronómetro") from exc
 
     db.refresh(tiempo)
     return _construir_salida(tiempo)
@@ -203,8 +211,9 @@ def detener_tiempo(
     if tiempo is None:
         raise HTTPException(status_code=404, detail="No tienes ningún cronómetro abierto")
 
-    tiempo.fin = datetime.now(timezone.utc)
-    tiempo.updated_at = datetime.now(timezone.utc)
+    ahora = _ahora_naive_utc()
+    tiempo.fin = ahora
+    tiempo.updated_at = ahora
 
     try:
         db.add(
@@ -219,7 +228,7 @@ def detener_tiempo(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo detener el cronómetro") from exc
+        raise error_bd_a_http(exc, "No se pudo detener el cronómetro") from exc
 
     db.refresh(tiempo)
     return _construir_salida(tiempo)
@@ -273,8 +282,9 @@ def obtener_abierto(
     if tiempo is None:
         raise HTTPException(status_code=404, detail="No hay cronómetro abierto")
 
-    ahora = datetime.now(timezone.utc)
-    segundos_transcurridos = int((ahora - tiempo.inicio).total_seconds())
+    ahora = _ahora_naive_utc()
+    inicio_n = tiempo.inicio.replace(tzinfo=None) if tiempo.inicio.tzinfo else tiempo.inicio
+    segundos_transcurridos = max(0, int((ahora - inicio_n).total_seconds()))
 
     return TiempoAbiertoOut(
         id=tiempo.id,

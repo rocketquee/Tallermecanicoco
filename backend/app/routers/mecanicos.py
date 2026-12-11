@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion, error_bd_a_http
 from app.core.deps import UsuarioActual, requiere_roles
 from app.models import Bitacora, Mecanico
 from app.schemas.mecanicos import MecanicoCreateIn, MecanicoOut, MecanicoUpdateIn
@@ -29,11 +30,7 @@ def listar_mecanicos(db: Session = Depends(get_db)) -> list[Mecanico]:
 
 
 def _guardar(db: Session, mensaje: str) -> None:
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=mensaje) from exc
+    confirmar_transaccion(db, mensaje)
 
 
 @router.post("", response_model=MecanicoOut, status_code=status.HTTP_201_CREATED)
@@ -56,9 +53,9 @@ def crear_mecanico(
             )
         )
         _guardar(db, "No se pudo crear el mecánico")
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise
+        raise error_bd_a_http(exc, "No se pudo crear el mecánico") from exc
     db.refresh(mecanico)
     return mecanico
 

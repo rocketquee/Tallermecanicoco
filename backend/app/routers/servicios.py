@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion, error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import Bitacora, Servicio
 from app.schemas.servicios import (
@@ -64,11 +65,7 @@ def listar_servicios(
 
 
 def _guardar(db: Session, mensaje: str) -> None:
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=mensaje) from exc
+    confirmar_transaccion(db, mensaje)
 
 
 @router.get(
@@ -105,9 +102,9 @@ def crear_servicio(
             )
         )
         _guardar(db, "No se pudo crear el servicio")
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise
+        raise error_bd_a_http(exc, "No se pudo crear el servicio") from exc
     db.refresh(servicio)
     return servicio
 

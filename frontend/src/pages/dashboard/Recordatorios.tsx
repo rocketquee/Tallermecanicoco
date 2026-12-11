@@ -83,7 +83,10 @@ export function Recordatorios() {
       return
     }
     try {
-      await crearRecordatorio(nuevoRecordatorio)
+      await crearRecordatorio({
+        ...nuevoRecordatorio,
+        descripcion: nuevoRecordatorio.descripcion.trim(),
+      })
       setMostrarNuevoRecordatorio(false)
       setNuevoRecordatorio({ vehiculo_id: 0, descripcion: '', fecha_objetivo: undefined, km_objetivo: undefined })
       await cargar()
@@ -108,7 +111,10 @@ export function Recordatorios() {
       return
     }
     try {
-      await crearEncuesta(nuevaEncuesta)
+      await crearEncuesta({
+        ...nuevaEncuesta,
+        comentario: nuevaEncuesta.comentario?.trim() || undefined,
+      })
       setMostrarNuevaEncuesta(false)
       setNuevaEncuesta({ orden_id: 0, calificacion: 5, comentario: '' })
       await cargar()

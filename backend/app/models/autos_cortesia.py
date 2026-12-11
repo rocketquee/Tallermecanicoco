@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Identity,
     Index,
     Integer,
     String,
@@ -35,9 +36,7 @@ class AutoCortesia(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     placas: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
     marca: Mapped[str] = mapped_column(String(50), nullable=False)
     modelo: Mapped[str] = mapped_column(String(50), nullable=False)

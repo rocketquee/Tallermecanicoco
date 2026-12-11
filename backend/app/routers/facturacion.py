@@ -14,6 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, requiere_roles
 from app.models import (
     Autorizacion,
@@ -138,7 +139,7 @@ def autorizar_entrega_con_saldo(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo autorizar la entrega") from exc
+        raise error_bd_a_http(exc, "No se pudo autorizar la entrega") from exc
 
     db.refresh(autorizacion)
     return AutorizacionSaldoOut(
@@ -249,7 +250,7 @@ def facturar_y_entregar(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo generar la factura") from exc
+        raise error_bd_a_http(exc, "No se pudo generar la factura") from exc
 
     db.refresh(factura)
     return factura
@@ -334,7 +335,7 @@ def confirmar_timbrado(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo registrar el timbre") from exc
+        raise error_bd_a_http(exc, "No se pudo registrar el timbre") from exc
 
     db.refresh(factura)
     return factura
@@ -375,7 +376,7 @@ def cancelar_factura(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo cancelar la factura") from exc
+        raise error_bd_a_http(exc, "No se pudo cancelar la factura") from exc
 
     db.refresh(factura)
     return factura

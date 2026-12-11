@@ -54,7 +54,7 @@ class ClienteCampos(BaseModel):
 class ClienteBase(ClienteCampos):
     """Entrada: normaliza textos y valida formato de correo, RFC y CP."""
 
-    @field_validator("nombre", "nombre_asistente", "razon_social", mode="before")
+    @field_validator("nombre", mode="before")
     @classmethod
     def _texto_obligatorio(cls, valor: object) -> object:
         if isinstance(valor, str):
@@ -68,8 +68,10 @@ class ClienteBase(ClienteCampos):
         "telefono2",
         "correo",
         "direccion",
+        "nombre_asistente",
         "notas",
         "rfc",
+        "razon_social",
         "regimen_fiscal",
         "codigo_postal",
         mode="before",
@@ -78,9 +80,17 @@ class ClienteBase(ClienteCampos):
     def _texto_opcional(cls, valor: object) -> object:
         """Recorta espacios y convierte cadena vacia en NULL."""
         if isinstance(valor, str):
-            valor = valor.strip()
+            valor = " ".join(valor.split())
             return valor or None
         return valor
+
+    @field_validator("permite_pagos_parciales", "confidencial", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        """PostgreSQL exige booleanos nativos (true/false), no enteros 1/0."""
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
     @field_validator("correo")
     @classmethod
@@ -150,6 +160,13 @@ class ClienteUpdate(ClienteBase):
     regimen_fiscal: Optional[str] = Field(None, max_length=100)
     codigo_postal: Optional[str] = Field(None, max_length=10)
     activo: Optional[bool] = Field(None, description="Borrado logico (SEG-07)")
+
+    @field_validator("activo", mode="before")
+    @classmethod
+    def _activo_booleano(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
     @model_validator(mode="after")
     def _rechazar_nulos_obligatorios(self) -> "ClienteUpdate":

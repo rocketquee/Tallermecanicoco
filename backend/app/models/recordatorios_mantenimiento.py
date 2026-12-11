@@ -12,6 +12,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     String,
@@ -42,9 +43,7 @@ class RecordatorioMantenimiento(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     vehiculo_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey(

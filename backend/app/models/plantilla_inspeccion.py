@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
+    Identity,
     Index,
     Integer,
     String,
@@ -35,9 +36,7 @@ class PlantillaInspeccion(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     tipo: Mapped[str] = mapped_column(
         Enum("Recepcion", "Multipunto", name="tipo_inspeccion"),
         nullable=False,

@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.core.privacidad import ROL_MECANICO, vehiculo_mecanico_editable, vehiculo_visible
 from app.models import CatalogoModelo, Cliente, Mecanico, OrdenMecanico, OrdenServicio, PolizaSeguro, Vehiculo
@@ -130,15 +131,10 @@ def _es_vehiculo_del_mecanico(db: Session, vehiculo_id: int, mecanico_id: int) -
 
 
 def _guardar(db: Session) -> None:
-    """Commit con rollback ante cualquier error de la BD."""
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo guardar el vehiculo en la base de datos",
-        ) from exc
+    """Commit con rollback y traduccion de errores reales de PostgreSQL."""
+    confirmar_transaccion(
+        db, "No se pudo guardar el vehiculo en la base de datos"
+    )
 
 
 def _aplicar_catalogo_si_vacio(payload_dict: dict, db: Session) -> dict:

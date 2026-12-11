@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import engine, get_db
+from app.core.db_errors import sincronizar_secuencias_postgresql
 from app.core.rate_limit import RateLimitMiddleware, login_limiter
 from app.routers import (
     auth,
@@ -61,6 +62,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         print(f"[startup] Conexion a PostgreSQL OK -> {settings.DB_NAME}")
+        ajustadas = sincronizar_secuencias_postgresql(engine)
+        if ajustadas:
+            print(f"[startup] Secuencias sincronizadas automaticamente: {', '.join(ajustadas)}")
     except Exception as exc:
         print(f"[startup] ADVERTENCIA: sin conexion a PostgreSQL -> {exc}")
     yield

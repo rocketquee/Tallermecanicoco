@@ -50,6 +50,13 @@ class InspeccionRecepcionBase(BaseModel):
     observaciones: Optional[str] = None
     firma_cliente: bool = False
 
+    @field_validator("firma_cliente", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
+
 
 class InspeccionRecepcionCreate(InspeccionRecepcionBase):
     """Crear/actualizar inspección de recepción."""

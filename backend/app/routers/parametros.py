@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, requiere_roles
 from app.models import Bitacora, Parametro
 from app.schemas.parametros import ParametroOut, ParametroUpdateIn
@@ -69,7 +70,7 @@ def actualizar_parametro(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo actualizar el parámetro") from exc
+        raise error_bd_a_http(exc, "No se pudo actualizar el parámetro") from exc
 
     db.refresh(parametro)
     return parametro

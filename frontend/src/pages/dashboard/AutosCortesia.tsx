@@ -85,8 +85,19 @@ function AutosCortesiaComponent() {
 
   const handleCrearAuto = async (e: React.FormEvent) => {
     e.preventDefault()
+    setError(null)
     try {
-      await crearAutoCortesia(nuevoAuto as AutoCortesia)
+      const payload = {
+        placas: (nuevoAuto.placas ?? '').trim().toUpperCase(),
+        marca: (nuevoAuto.marca ?? '').trim(),
+        modelo: (nuevoAuto.modelo ?? '').trim(),
+        anio: nuevoAuto.anio && Number(nuevoAuto.anio) >= 1900 ? Number(nuevoAuto.anio) : null,
+        color: nuevoAuto.color?.trim() || null,
+        kilometraje_actual: Number(nuevoAuto.kilometraje_actual ?? 0),
+        disponible: Boolean(nuevoAuto.disponible ?? true),
+        notas: nuevoAuto.notas?.trim() || null,
+      }
+      await crearAutoCortesia(payload as AutoCortesia)
       setMostrarNuevoAuto(false)
       setNuevoAuto({ placas: '', marca: '', modelo: '', anio: 0, color: '', kilometraje_actual: 0, disponible: true, notas: '' })
       await cargar()
@@ -97,12 +108,16 @@ function AutosCortesiaComponent() {
 
   const handleCrearPrestamo = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!nuevoPrestamo.auto_cortesia_id || !nuevoPrestamo.cliente_id || !nuevoPrestamo.km_salida) {
-      setError('Complete auto, cliente y km de salida')
+    setError(null)
+    if (!nuevoPrestamo.auto_cortesia_id || !nuevoPrestamo.cliente_id || nuevoPrestamo.km_salida < 0) {
+      setError('Complete auto, cliente y km de salida válido')
       return
     }
     try {
-      await crearPrestamoCortesia(nuevoPrestamo)
+      await crearPrestamoCortesia({
+        ...nuevoPrestamo,
+        danos_salida: nuevoPrestamo.danos_salida?.trim() || undefined,
+      })
       setMostrarNuevoPrestamo(false)
       setNuevoPrestamo({ auto_cortesia_id: 0, cliente_id: 0, km_salida: 0, danos_salida: '' })
       await cargar()
@@ -269,7 +284,7 @@ function AutosCortesiaComponent() {
               <CampoTexto id="auto-placas" etiqueta="Placas *" value={nuevoAuto.placas || ''} onChange={e => setNuevoAuto({ ...nuevoAuto, placas: e.target.value })} required />
               <CampoTexto id="auto-marca" etiqueta="Marca *" value={nuevoAuto.marca || ''} onChange={e => setNuevoAuto({ ...nuevoAuto, marca: e.target.value })} required />
               <CampoTexto id="auto-modelo" etiqueta="Modelo *" value={nuevoAuto.modelo || ''} onChange={e => setNuevoAuto({ ...nuevoAuto, modelo: e.target.value })} required />
-              <CampoTexto id="auto-anio" etiqueta="Año" type="number" min={1990} max={new Date().getFullYear() + 1} value={String(nuevoAuto.anio || 0)} onChange={e => setNuevoAuto({ ...nuevoAuto, anio: Number(e.target.value) })} />
+              <CampoTexto id="auto-anio" etiqueta="Año" type="number" min={1990} max={new Date().getFullYear() + 1} value={nuevoAuto.anio ? String(nuevoAuto.anio) : ''} onChange={e => setNuevoAuto({ ...nuevoAuto, anio: e.target.value ? Number(e.target.value) : undefined })} />
               <CampoTexto id="auto-color" etiqueta="Color" value={nuevoAuto.color || ''} onChange={e => setNuevoAuto({ ...nuevoAuto, color: e.target.value })} />
               <CampoTexto id="auto-km" etiqueta="Kilometraje actual" type="number" min={0} value={String(nuevoAuto.kilometraje_actual || 0)} onChange={e => setNuevoAuto({ ...nuevoAuto, kilometraje_actual: Number(e.target.value) })} />
             </div>

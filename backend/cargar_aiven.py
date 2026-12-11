@@ -43,7 +43,7 @@ SQL_DIR = BASE_DIR.parent / "sql"
 # Archivos numerados: 01_catalogos.sql, 02_vehiculos.sql, ...
 PATRON_SCRIPT = re.compile(r"^(\d{2})_.*\.sql$", re.IGNORECASE)
 PRIMER_BLOQUE = 1
-ULTIMO_BLOQUE = 15
+ULTIMO_BLOQUE = 19
 
 
 def _es_host_local(host: str) -> bool:

@@ -18,6 +18,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     Numeric,
@@ -49,9 +50,7 @@ class Compra(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     proveedor_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey(

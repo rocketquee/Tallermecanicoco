@@ -16,7 +16,7 @@ solo el administrador pueda retroceder (ORD-04, ORD-05).
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Index, Integer, text
+from sqlalchemy import DateTime, Enum, ForeignKey, Identity, Index, Integer, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -39,9 +39,7 @@ class HistorialEtapa(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     orden_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey(

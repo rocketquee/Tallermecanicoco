@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import Bitacora, DanoVehiculo, FotoVehiculo, OrdenServicio, OrdenMecanico
 from app.schemas.danos import DanoVehiculoCreate, DanoVehiculoOut, DanoVehiculoUpdate
@@ -192,7 +193,7 @@ def crear_dano(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo registrar el daño") from exc
+        raise error_bd_a_http(exc, "No se pudo registrar el daño") from exc
 
     db.refresh(dano)
     return _construir_salida(db, dano)
@@ -254,7 +255,7 @@ def actualizar_dano(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo actualizar el daño") from exc
+        raise error_bd_a_http(exc, "No se pudo actualizar el daño") from exc
 
     db.refresh(dano)
     return _construir_salida(db, dano)

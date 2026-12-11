@@ -3,10 +3,17 @@
 Agenda de recepción: Administrador y Recepción.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+
+def _normalizar_fecha_naive(dt: datetime) -> datetime:
+    """Convierte un datetime con zona horaria a hora local naive para PostgreSQL TIMESTAMP."""
+    if dt.tzinfo is not None:
+        return dt.astimezone().replace(tzinfo=None)
+    return dt
 
 
 class CitaBase(BaseModel):
@@ -28,10 +35,25 @@ class CitaBase(BaseModel):
     requiere_auto_cortesia: bool = False
     notas: Optional[str] = None
 
+    @field_validator("motivo", "direccion_recogida", "notas", mode="before")
+    @classmethod
+    def _limpiar_texto_opcional(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = " ".join(valor.split())
+            return valor or None
+        return valor
+
+    @field_validator("recogida_domicilio", "requiere_auto_cortesia", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
+
     @field_validator("fecha_hora", mode="before")
     @classmethod
     def _validar_fecha_no_pasado(cls, valor):
-        """Al crear, la fecha no puede estar en el pasado."""
+        """Al crear, la fecha no puede estar en el pasado (soporta ISO con Z)."""
         if isinstance(valor, str):
             try:
                 dt = datetime.fromisoformat(valor.replace("Z", "+00:00"))
@@ -42,9 +64,15 @@ class CitaBase(BaseModel):
         else:
             return valor
 
+        if dt.tzinfo is not None:
+            ahora = datetime.now(timezone.utc)
+            if dt.astimezone(timezone.utc) < ahora:
+                raise ValueError("La fecha/hora de la cita no puede estar en el pasado")
+            return _normalizar_fecha_naive(dt)
+
         if dt < datetime.now():
             raise ValueError("La fecha/hora de la cita no puede estar en el pasado")
-        return valor
+        return dt
 
 
 class CitaCreate(CitaBase):
@@ -72,6 +100,34 @@ class CitaUpdate(BaseModel):
     requiere_auto_cortesia: Optional[bool] = None
     notas: Optional[str] = None
     activo: Optional[bool] = None
+
+    @field_validator("motivo", "direccion_recogida", "notas", mode="before")
+    @classmethod
+    def _limpiar_texto_opcional(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = " ".join(valor.split())
+            return valor or None
+        return valor
+
+    @field_validator("recogida_domicilio", "requiere_auto_cortesia", "activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
+
+    @field_validator("fecha_hora", mode="before")
+    @classmethod
+    def _normalizar_fecha_update(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            try:
+                dt = datetime.fromisoformat(valor.replace("Z", "+00:00"))
+                return _normalizar_fecha_naive(dt)
+            except ValueError:
+                return valor
+        if isinstance(valor, datetime):
+            return _normalizar_fecha_naive(valor)
+        return valor
 
     @model_validator(mode="after")
     def _al_menos_uno(self) -> "CitaUpdate":

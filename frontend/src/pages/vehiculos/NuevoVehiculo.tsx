@@ -88,6 +88,7 @@ export function NuevoVehiculo() {
   const [placas, setPlacas] = useState('')
   const [vin, setVin] = useState('')
   const [marca, setMarca] = useState('')
+  const [marcaPersonalizada, setMarcaPersonalizada] = useState('')
   const [modelo, setModelo] = useState('')
   const [modeloId, setModeloId] = useState<string | null>(null)
   const [version, setVersion] = useState('')
@@ -231,9 +232,10 @@ export function NuevoVehiculo() {
   }
 
   function validar(): string | null {
+    const marcaFinal = marca === 'Otro' ? marcaPersonalizada.trim() : marca.trim()
     if (!clienteId) return 'Selecciona el cliente dueño del vehículo.'
     if (placas.trim().length < 4) return 'Las placas deben tener al menos 4 caracteres.'
-    if (!marca.trim()) return 'La marca es obligatoria.'
+    if (!marcaFinal) return 'La marca es obligatoria.'
     if (!modelo.trim()) return 'El modelo es obligatorio.'
 
     const anioNumero = Number(anio)
@@ -287,12 +289,13 @@ export function NuevoVehiculo() {
 
     setGuardando(true)
     try {
+      const marcaFinal = marca === 'Otro' ? marcaPersonalizada.trim() : marca.trim()
       const payload: VehiculoPayload = {
         cliente_id: Number(clienteId),
         modelo_id: modeloId ? Number(modeloId) : null,
         placas: placas.trim().toUpperCase(),
         vin: vin.trim() ? vin.trim().toUpperCase() : null,
-        marca: marca.trim(),
+        marca: marcaFinal,
         modelo: modelo.trim(),
         version: version.trim() || null,
         anio: Number(anio),
@@ -429,34 +432,37 @@ export function NuevoVehiculo() {
 
           <div className="grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
             {/* Marca con búsqueda */}
-            <div className="sm:col-span-2">
-              <label className="block text-[11px] font-medium text-foreground mb-1.5">
-                Marca *
-              </label>
+            <div className="sm:col-span-2 space-y-2">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-faint" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-faint" />
+                <input
+                  type="text"
+                  className="w-full rounded-panel border border-line bg-white/[0.02] pl-9 pr-3 py-2 text-[12px] text-foreground placeholder:text-faint"
+                  value={busquedaMarca}
+                  onChange={(e) => setBusquedaMarca(e.target.value)}
+                  placeholder="Filtrar marca en catálogo…"
+                  disabled={guardando}
+                />
+              </div>
+              <div className="relative">
                 <CampoSelect
                   id="vehiculo-marca"
-                  etiqueta="Marca"
+                  etiqueta="Marca *"
                   value={marca}
                   onChange={(e) => {
                     const val = e.target.value
                     setMarca(val)
-                    // Si se selecciona del catálogo, buscar modelos
-                    if (val) {
-                      const m = marcas.find((mar) => mar.nombre === val)
-                      if (m && m.id !== marcaId) {
-                        // trigger useEffect de modelos
-                      }
-                    } else {
+                    if (val !== 'Otro') {
+                      setMarcaPersonalizada('')
+                    }
+                    if (!val || val === 'Otro') {
                       setModelos([])
                       setModeloId(null)
-                      setModelo('')
                     }
                   }}
                   disabled={cargandoMarcas || guardando}
                 >
-                  <option value="">Selecciona una marca o escribe 'Otro'</option>
+                  <option value="">Selecciona una marca o elige 'Otro'</option>
                   {marcasFiltradas.map((m) => (
                     <option key={m.id} value={m.nombre}>
                       {m.nombre}
@@ -468,13 +474,17 @@ export function NuevoVehiculo() {
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-faint border-2 border-current border-t-transparent rounded-full" />
                 )}
               </div>
-              <input
-                type="text"
-                className="absolute inset-0 bg-transparent pointer-events-none"
-                value={busquedaMarca}
-                onChange={(e) => setBusquedaMarca(e.target.value)}
-                placeholder="Buscar marca…"
-              />
+              {marca === 'Otro' && (
+                <CampoTexto
+                  id="vehiculo-marca-personalizada"
+                  etiqueta="Escribe la marca *"
+                  value={marcaPersonalizada}
+                  onChange={(e) => setMarcaPersonalizada(e.target.value)}
+                  placeholder="Ej. Pagani, Koenigsegg, Lotus"
+                  maxLength={50}
+                  disabled={guardando}
+                />
+              )}
             </div>
 
             {/* Modelo dependiente */}

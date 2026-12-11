@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion, error_bd_a_http
 from app.core.deps import UsuarioActual, requiere_roles
 from app.models import Bitacora, PolizaSeguro, Vehiculo
 from app.schemas.polizas import PolizaCreateIn, PolizaOut, PolizaUpdateIn
@@ -42,11 +43,7 @@ def _vehiculo_activo(db: Session, vehiculo_id: int) -> Vehiculo:
 
 
 def _guardar(db: Session, mensaje: str) -> None:
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=mensaje) from exc
+    confirmar_transaccion(db, mensaje)
 
 
 @router.get("", response_model=list[PolizaOut])
@@ -82,9 +79,9 @@ def crear_poliza(
             )
         )
         _guardar(db, "No se pudo crear la póliza")
-    except SQLAlchemyError:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise
+        raise error_bd_a_http(exc, "No se pudo crear la póliza") from exc
     db.refresh(poliza)
     return _salida(poliza)
 

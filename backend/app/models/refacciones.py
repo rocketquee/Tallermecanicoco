@@ -11,6 +11,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     Numeric,
@@ -43,9 +44,7 @@ class Refaccion(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     nombre: Mapped[str] = mapped_column(String(150), nullable=False)
     marca: Mapped[str | None] = mapped_column(String(50))
     es_especial: Mapped[bool] = mapped_column(

@@ -20,7 +20,7 @@ Regla de aplicacion (ADR-003): si se asigna el mecanico responsable en
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, func, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Identity, Index, Integer, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -42,9 +42,7 @@ class OrdenMecanico(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     orden_id: Mapped[int] = mapped_column(
         Integer,
         ForeignKey(

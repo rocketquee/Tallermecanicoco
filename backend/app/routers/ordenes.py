@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.core.privacidad import ROL_MECANICO, orden_detalle_visible, orden_visible
 from app.models import (
@@ -423,10 +424,7 @@ def actualizar_orden(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail="No se pudo actualizar la orden",
-        ) from exc
+        raise error_bd_a_http(exc, "No se pudo actualizar la orden") from exc
 
     detalle = db.scalars(
         _consulta_detalle()
@@ -510,9 +508,8 @@ def crear_orden(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo crear la orden en la base de datos",
+        raise error_bd_a_http(
+            exc, "No se pudo crear la orden en la base de datos"
         ) from exc
 
     db.refresh(orden)
@@ -633,9 +630,8 @@ def avanzar_etapa(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo actualizar la etapa de la orden",
+        raise error_bd_a_http(
+            exc, "No se pudo actualizar la etapa de la orden"
         ) from exc
 
     db.refresh(orden)
@@ -708,10 +704,7 @@ def cancelar_orden(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo cancelar la orden",
-        ) from exc
+        raise error_bd_a_http(exc, "No se pudo cancelar la orden") from exc
 
     db.refresh(orden)
     return orden_visible(orden, usuario)
@@ -933,30 +926,10 @@ def registrar_avance(
             )
         )
         db.commit()
-    except DBAPIError as exc:
+    except (DBAPIError, SQLAlchemyError) as exc:
         db.rollback()
-        original = getattr(exc, "orig", None)
-        # PostgreSQL: los triggers de negocio lanzan RAISE EXCEPTION con
-        # ERRCODE P0001 (p. ej. el XOR de detalle_orden). Se traduce a 422.
-        pgcode = getattr(original, "pgcode", None) or getattr(
-            original, "sqlstate", None
-        )
-        if pgcode == "P0001":
-            diag = getattr(original, "diag", None)
-            mensaje = getattr(diag, "message_primary", None) or str(original)
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=mensaje,
-            ) from exc
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo registrar el avance de la orden",
-        ) from exc
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo registrar el avance de la orden",
+        raise error_bd_a_http(
+            exc, "No se pudo registrar el avance de la orden"
         ) from exc
 
     detalle = db.scalars(

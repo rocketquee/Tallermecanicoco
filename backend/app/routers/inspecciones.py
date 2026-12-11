@@ -28,6 +28,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import (
     Bitacora,
@@ -296,7 +297,7 @@ def upsert_inspeccion(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo guardar la inspección") from exc
+        raise error_bd_a_http(exc, "No se pudo guardar la inspección") from exc
 
     db.refresh(inspeccion)
     return _construir_salida(db, inspeccion)

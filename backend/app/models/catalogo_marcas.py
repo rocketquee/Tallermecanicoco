@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Identity,
     Index,
     Integer,
     String,
@@ -34,9 +35,7 @@ class CatalogoMarca(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     nombre: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
     pais_origen: Mapped[str | None] = mapped_column(String(40))
     es_lujo: Mapped[bool] = mapped_column(

@@ -80,7 +80,7 @@ class VehiculoBase(VehiculoCampos):
             return valor or None
         return valor
 
-    @field_validator("marca", "modelo", "version", "color", "color_interior", "motor", mode="before")
+    @field_validator("marca", "modelo", "version", "color", "color_interior", "motor", "notas_tecnicas", mode="before")
     @classmethod
     def _limpiar_texto(cls, valor: object) -> object:
         if isinstance(valor, str):
@@ -133,6 +133,13 @@ class VehiculoUpdate(VehiculoBase):
     ultimo_servicio_km: Optional[int] = Field(None, ge=0)
     notas_tecnicas: Optional[str] = Field(None, max_length=2000)
     activo: Optional[bool] = Field(None, description="Borrado logico (SEG-07)")
+
+    @field_validator("activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
     @model_validator(mode="after")
     def _rechazar_nulos_obligatorios(self) -> "VehiculoUpdate":

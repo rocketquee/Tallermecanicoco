@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion, error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import Cita, Cliente, Vehiculo, OrdenServicio, Mecanico, Servicio, Usuario, Bitacora
 from app.schemas.citas import (
@@ -69,14 +70,15 @@ def _mensaje_exc(exc: Exception) -> str:
 
 
 def _guardar(db: Session) -> None:
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=f"No se pudo guardar en la base de datos: {_mensaje_exc(exc)}",
-        ) from exc
+    confirmar_transaccion(db, "No se pudo guardar la cita en la base de datos")
+
+
+def _fecha_en_pasado(fecha: datetime) -> bool:
+    """Compara una fecha naive o aware contra el momento actual sin TypeError."""
+    if fecha.tzinfo is not None:
+        from datetime import timezone
+        return fecha.astimezone(timezone.utc) < datetime.now(timezone.utc)
+    return fecha < datetime.now()
 
 
 def _contar_citas_en_franja(db: Session, fecha_hora: datetime, duracion_min: int, excluir_id: int | None = None) -> int:
@@ -281,7 +283,7 @@ def crear_cita(
         )
 
     # Validar fecha no en el pasado (ya lo hace el validador del schema)
-    if payload.fecha_hora < datetime.now():
+    if _fecha_en_pasado(payload.fecha_hora):
         raise HTTPException(status_code=400, detail="La fecha/hora de la cita no puede estar en el pasado")
 
     # Aviso de saturación (no bloquea)
@@ -327,10 +329,7 @@ def crear_cita(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=500,
-            detail=f"No se pudo crear la cita: {_mensaje_exc(exc)}",
-        ) from exc
+        raise error_bd_a_http(exc, "No se pudo crear la cita") from exc
 
     db.refresh(cita)
     response.headers["Location"] = f"{settings.API_V1_PREFIX}/citas/{cita.id}"
@@ -373,7 +372,7 @@ def actualizar_cita(
                 detail=f"El vehículo {vehiculo.id} pertenece al cliente {vehiculo.cliente_id}, no al {cliente_id_validar}",
             )
 
-    if "fecha_hora" in datos and datos["fecha_hora"] < datetime.now():
+    if "fecha_hora" in datos and _fecha_en_pasado(datos["fecha_hora"]):
         raise HTTPException(status_code=400, detail="La fecha/hora no puede estar en el pasado")
 
     # Aviso de saturación si cambia fecha/hora

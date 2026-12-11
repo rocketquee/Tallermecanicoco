@@ -96,6 +96,13 @@ class ProveedorUpdateIn(BaseModel):
             return valor or None
         return valor
 
+    @field_validator("activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
+
     @model_validator(mode="after")
     def _rechazar_nulos_obligatorios(self) -> "ProveedorUpdateIn":
         """Un ``null`` explicito en una columna NOT NULL daria un 500."""

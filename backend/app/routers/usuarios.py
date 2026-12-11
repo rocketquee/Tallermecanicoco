@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.core.security import hash_password
 from app.models import Bitacora, Mecanico, Usuario
@@ -74,6 +75,7 @@ def crear_usuario(
         password_hash=hash_password(payload.password),
         rol=payload.rol,
         mecanico_id=payload.mecanico_id if payload.rol == "Mecanico" else None,
+        activo=payload.activo,
     )
     db.add(usuario)
     try:
@@ -88,12 +90,13 @@ def crear_usuario(
             )
         )
         db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="El correo ya está registrado") from exc
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo crear el usuario") from exc
+        raise error_bd_a_http(
+            exc,
+            "No se pudo crear el usuario",
+            detalle_unico="El correo ya está registrado",
+        ) from exc
 
     db.refresh(usuario)
     return usuario
@@ -145,12 +148,13 @@ def actualizar_usuario(
     )
     try:
         db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="El correo ya está registrado") from exc
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo actualizar el usuario") from exc
+        raise error_bd_a_http(
+            exc,
+            "No se pudo actualizar el usuario",
+            detalle_unico="El correo ya está registrado",
+        ) from exc
 
     db.refresh(usuario)
     return usuario
@@ -197,9 +201,8 @@ def restablecer_password(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo restablecer la contraseña en la base de datos",
+        raise error_bd_a_http(
+            exc, "No se pudo restablecer la contraseña en la base de datos"
         ) from exc
 
     db.refresh(usuario)

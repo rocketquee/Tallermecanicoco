@@ -10,9 +10,11 @@ from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, func, and_, or_, text, case
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import (
     AutoCortesia,
@@ -41,6 +43,7 @@ from app.models import (
 from app.schemas.dashboard import (
     AlertasOut,
     AlertaItem,
+    AutoCortesiaCreate,
     AutoCortesiaOut,
     AutosPorEtapa,
     DashboardPremiumOut,
@@ -133,7 +136,7 @@ def obtener_alertas(
             ~OrdenServicio.id.in_(
                 select(DetalleOrden.orden_id)
                 .join(DetalleOrden.refaccion)
-                .join(Refaccion.compras_detalle)
+                .join(Refaccion.detalles)
                 .join(Compra)
                 .where(Compra.estado == "Enviada")
             ),
@@ -187,7 +190,7 @@ def obtener_alertas(
         .where(
             Refaccion.activo.is_(True),
             Refaccion.stock_actual <= 2,
-            Refaccion.es_consumible.is_(True),
+            Refaccion.es_especial.is_(False),
         )
     ).all()
 
@@ -241,7 +244,11 @@ def obtener_alertas(
     try:
         autorizaciones_pendientes = db.scalars(
             select(Autorizacion)
-            .where(Autorizacion.estado == "Pendiente")
+            .where(
+                Autorizacion.activo.is_(True),
+                Autorizacion.aprobado.is_(False),
+                Autorizacion.fecha_aprobacion.is_(None),
+            )
             .options(selectinload(Autorizacion.orden).selectinload(OrdenServicio.cliente))
         ).all()
 
@@ -249,7 +256,7 @@ def obtener_alertas(
             alertas.append(_crear_alerta(
                 tipo="autorizacion_pendiente",
                 titulo=f"Autorización pendiente: Orden {a.orden_id:04d}",
-                descripcion=f"Monto: {a.monto_solicitado:,.2f} MXN | Cliente: {a.orden.cliente.nombre}",
+                descripcion=f"Monto: {a.monto_orden:,.2f} MXN | Cliente: {a.orden.cliente.nombre}",
                 prioridad="alta",
                 entidad_tipo="autorizacion",
                 entidad_id=a.id,
@@ -275,7 +282,7 @@ def obtener_alertas(
     for p in prestamos_vencidos:
         alertas.append(_crear_alerta(
             tipo="prestamo_vencido",
-            titulo=f"Préstamo vencido: {p.auto_cortesia.placas}",
+            titulo=f"Préstamo vencido: {p.auto.placas}",
             descripcion=f"Cliente: {p.cliente.nombre} | Estimado regreso: {p.fecha_regreso_estimada.strftime('%d/%m/%Y %H:%M') if p.fecha_regreso_estimada else 'Sin fecha'}",
             prioridad="alta",
             entidad_tipo="prestamo",
@@ -419,8 +426,15 @@ def dashboard_premium(
         from app.models import Autorizacion
         auths_pendientes = db.scalars(
             select(Autorizacion)
-            .where(Autorizacion.estado == "Pendiente")
-            .options(selectinload(Autorizacion.orden).selectinload(OrdenServicio.cliente))
+            .where(
+                Autorizacion.activo.is_(True),
+                Autorizacion.aprobado.is_(False),
+                Autorizacion.fecha_aprobacion.is_(None),
+            )
+            .options(
+                selectinload(Autorizacion.orden).selectinload(OrdenServicio.cliente),
+                selectinload(Autorizacion.orden).selectinload(OrdenServicio.vehiculo),
+            )
         ).all()
 
         ordenes_auth: List[OrdenesEsperandoAutorizacion] = []
@@ -431,7 +445,7 @@ def dashboard_premium(
                     orden_numero=f"{a.orden.id:04d}",
                     cliente=a.orden.cliente.nombre if a.orden.cliente else "N/A",
                     vehiculo=f"{a.orden.vehiculo.marca} {a.orden.vehiculo.modelo}" if a.orden.vehiculo else "N/A",
-                    total_estimado=a.monto_solicitado,
+                    total_estimado=a.monto_orden,
                     fecha_solicitud=a.created_at,
                     tipo_autorizacion="monto",
                 ))
@@ -611,7 +625,7 @@ def ficha360_cliente(
             tipo="pago",
             fecha=p.created_at,
             titulo=f"Pago {p.monto:,.2f} MXN",
-            descripcion=f"Orden {p.orden_id:04d} - {p.metodo or 'Efectivo'}",
+            descripcion=f"Orden {p.orden_id:04d} - {p.metodo_pago or 'Efectivo'}",
             icono="💰",
             color="bg-emerald-500",
             url=f"/ordenes/{p.orden_id}",
@@ -818,7 +832,7 @@ def listar_autos_cortesia(
                 PrestamoCortesia.activo.is_(True),
             )
         )
-        auto_out = AutoCortesiaOut.from_orm(a)
+        auto_out = AutoCortesiaOut.model_validate(a)
         auto_out.prestamo_actual_id = prestamo_actual
         resultado.append(auto_out)
     return resultado
@@ -831,7 +845,7 @@ def listar_autos_cortesia(
     summary="Registrar auto de cortesía",
 )
 def crear_auto_cortesia(
-    auto: AutoCortesiaOut,  # Reusamos schema de salida para entrada (campos opcionales)
+    auto: AutoCortesiaCreate,
     db: Session = Depends(get_db),
 ) -> AutoCortesiaOut:
     nuevo = AutoCortesia(
@@ -840,7 +854,7 @@ def crear_auto_cortesia(
         modelo=auto.modelo,
         anio=auto.anio,
         color=auto.color,
-        kilometraje_actual=auto.kilometraje_actual or 0,
+        kilometraje_actual=auto.kilometraje_actual,
         disponible=auto.disponible,
         notas=auto.notas,
     )
@@ -848,10 +862,14 @@ def crear_auto_cortesia(
     try:
         db.commit()
         db.refresh(nuevo)
-    except Exception as exc:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Error al crear auto (¿placas duplicadas?)") from exc
-    return AutoCortesiaOut.from_orm(nuevo)
+        raise error_bd_a_http(
+            exc,
+            "No se pudo registrar el auto de cortesía",
+            detalle_unico="Ya existe un auto de cortesía con esas placas",
+        ) from exc
+    return AutoCortesiaOut.model_validate(nuevo)
 
 
 @router.get(
@@ -934,7 +952,11 @@ def crear_prestamo_cortesia(
         auto_cortesia_id=payload.auto_cortesia_id,
         cliente_id=payload.cliente_id,
         orden_id=payload.orden_id,
-        fecha_regreso_estimada=payload.fecha_regreso_estimada,
+        fecha_regreso_estimada=(
+            payload.fecha_regreso_estimada.replace(tzinfo=None)
+            if payload.fecha_regreso_estimada and payload.fecha_regreso_estimada.tzinfo
+            else payload.fecha_regreso_estimada
+        ),
         km_salida=payload.km_salida,
         nivel_combustible_salida=payload.nivel_combustible_salida,
         danos_salida=payload.danos_salida,
@@ -944,12 +966,51 @@ def crear_prestamo_cortesia(
     try:
         db.commit()
         db.refresh(prestamo)
-    except Exception as exc:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Error al crear préstamo") from exc
+        raise error_bd_a_http(exc, "No se pudo crear el préstamo de cortesía") from exc
 
-    # Trigger actualiza auto.disponible = False
-    return listar_prestamos_cortesia(db, activos=True)[0]
+    prestamo_cargado = db.scalars(
+        select(PrestamoCortesia)
+        .where(PrestamoCortesia.id == prestamo.id)
+        .options(
+            selectinload(PrestamoCortesia.auto),
+            selectinload(PrestamoCortesia.cliente),
+            selectinload(PrestamoCortesia.usuario_entregado),
+            selectinload(PrestamoCortesia.usuario_recibido),
+        )
+    ).first()
+    if prestamo_cargado is None:
+        raise HTTPException(status_code=500, detail="No se pudo recargar el préstamo")
+    vencido = bool(
+        prestamo_cargado.fecha_regreso_estimada
+        and prestamo_cargado.fecha_regreso_estimada < datetime.utcnow()
+        and not prestamo_cargado.fecha_regreso
+    )
+    return PrestamoCortesiaOut(
+        id=prestamo_cargado.id,
+        auto_cortesia_id=prestamo_cargado.auto_cortesia_id,
+        auto_placas=prestamo_cargado.auto.placas,
+        auto_marca=prestamo_cargado.auto.marca,
+        auto_modelo=prestamo_cargado.auto.modelo,
+        cliente_id=prestamo_cargado.cliente_id,
+        cliente_nombre=prestamo_cargado.cliente.nombre,
+        orden_id=prestamo_cargado.orden_id,
+        fecha_salida=prestamo_cargado.fecha_salida,
+        fecha_regreso_estimada=prestamo_cargado.fecha_regreso_estimada,
+        fecha_regreso=prestamo_cargado.fecha_regreso,
+        km_salida=prestamo_cargado.km_salida,
+        km_regreso=prestamo_cargado.km_regreso,
+        km_recorridos=None,
+        nivel_combustible_salida=prestamo_cargado.nivel_combustible_salida,
+        nivel_combustible_regreso=prestamo_cargado.nivel_combustible_regreso,
+        danos_salida=prestamo_cargado.danos_salida,
+        danos_regreso=prestamo_cargado.danos_regreso,
+        entregado_por_nombre=prestamo_cargado.usuario_entregado.nombre if prestamo_cargado.usuario_entregado else None,
+        recibido_por_nombre=prestamo_cargado.usuario_recibido.nombre if prestamo_cargado.usuario_recibido else None,
+        vencido=vencido,
+        activo=prestamo_cargado.activo,
+    )
 
 
 @router.patch(
@@ -978,12 +1039,51 @@ def devolver_prestamo_cortesia(
     try:
         db.commit()
         db.refresh(prestamo)
-    except Exception as exc:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Error al devolver préstamo") from exc
+        raise error_bd_a_http(exc, "No se pudo registrar la devolución del préstamo") from exc
 
-    # Trigger actualiza auto.disponible = True y km_actual
-    return listar_prestamos_cortesia(db, activos=False)[-1]
+    prestamo_cargado = db.scalars(
+        select(PrestamoCortesia)
+        .where(PrestamoCortesia.id == prestamo.id)
+        .options(
+            selectinload(PrestamoCortesia.auto),
+            selectinload(PrestamoCortesia.cliente),
+            selectinload(PrestamoCortesia.usuario_entregado),
+            selectinload(PrestamoCortesia.usuario_recibido),
+        )
+    ).first()
+    if prestamo_cargado is None:
+        raise HTTPException(status_code=500, detail="No se pudo recargar el préstamo")
+    km_rec = (
+        prestamo_cargado.km_regreso - prestamo_cargado.km_salida
+        if prestamo_cargado.km_regreso is not None
+        else None
+    )
+    return PrestamoCortesiaOut(
+        id=prestamo_cargado.id,
+        auto_cortesia_id=prestamo_cargado.auto_cortesia_id,
+        auto_placas=prestamo_cargado.auto.placas,
+        auto_marca=prestamo_cargado.auto.marca,
+        auto_modelo=prestamo_cargado.auto.modelo,
+        cliente_id=prestamo_cargado.cliente_id,
+        cliente_nombre=prestamo_cargado.cliente.nombre,
+        orden_id=prestamo_cargado.orden_id,
+        fecha_salida=prestamo_cargado.fecha_salida,
+        fecha_regreso_estimada=prestamo_cargado.fecha_regreso_estimada,
+        fecha_regreso=prestamo_cargado.fecha_regreso,
+        km_salida=prestamo_cargado.km_salida,
+        km_regreso=prestamo_cargado.km_regreso,
+        km_recorridos=km_rec,
+        nivel_combustible_salida=prestamo_cargado.nivel_combustible_salida,
+        nivel_combustible_regreso=prestamo_cargado.nivel_combustible_regreso,
+        danos_salida=prestamo_cargado.danos_salida,
+        danos_regreso=prestamo_cargado.danos_regreso,
+        entregado_por_nombre=prestamo_cargado.usuario_entregado.nombre if prestamo_cargado.usuario_entregado else None,
+        recibido_por_nombre=prestamo_cargado.usuario_recibido.nombre if prestamo_cargado.usuario_recibido else None,
+        vencido=False,
+        activo=prestamo_cargado.activo,
+    )
 
 
 # ============================================================
@@ -1054,9 +1154,9 @@ def crear_recordatorio(
     try:
         db.commit()
         db.refresh(r)
-    except Exception as exc:
+    except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Error al crear recordatorio") from exc
+        raise error_bd_a_http(exc, "No se pudo crear el recordatorio") from exc
 
     # Recargar con relaciones
     r = db.scalars(
@@ -1185,8 +1285,16 @@ def crear_encuesta(
 
     e = EncuestaSatisfaccion(**payload.model_dump())
     db.add(e)
-    db.commit()
-    db.refresh(e)
+    try:
+        db.commit()
+        db.refresh(e)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise error_bd_a_http(
+            exc,
+            "No se pudo guardar la encuesta",
+            detalle_unico="Ya existe una encuesta registrada para esta orden",
+        ) from exc
 
     return EncuestaOut(
         id=e.id,

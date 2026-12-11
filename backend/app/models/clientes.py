@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     Enum,
+    Identity,
     Index,
     Integer,
     Numeric,
@@ -39,9 +40,7 @@ class Cliente(Base):
         },
     )
 
-    id: Mapped[int] = mapped_column(
-        Integer, primary_key=True, autoincrement=True
-    )
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
     nombre: Mapped[str] = mapped_column(String(150), nullable=False)
     telefono1: Mapped[str | None] = mapped_column(String(20))
     telefono2: Mapped[str | None] = mapped_column(String(20))

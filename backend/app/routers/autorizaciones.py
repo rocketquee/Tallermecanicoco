@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import Autorizacion, Bitacora, OrdenServicio, Parametro
 from app.schemas.autorizaciones import (
@@ -314,10 +315,7 @@ def resolver_autorizacion(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo guardar la autorizacion",
-        ) from exc
+        raise error_bd_a_http(exc, "No se pudo guardar la autorizacion") from exc
 
     db.refresh(autorizacion)
     return _autorizacion_out(

@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion, error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import (
     Bitacora,
@@ -78,15 +79,8 @@ def _proveedor_activo(db: Session, proveedor_id: int) -> None:
 
 
 def _guardar(db: Session, mensaje: str) -> None:
-    """Commit con rollback ante cualquier error de la BD."""
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=mensaje,
-        ) from exc
+    """Commit con rollback y traduccion de errores reales de PostgreSQL."""
+    confirmar_transaccion(db, mensaje)
 
 
 @router.get(
@@ -188,9 +182,8 @@ def surtir_inventario(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo surtir el inventario en la base de datos",
+        raise error_bd_a_http(
+            exc, "No se pudo surtir el inventario en la base de datos"
         ) from exc
 
     db.refresh(refaccion)
@@ -247,9 +240,8 @@ def crear_refaccion(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo crear la refaccion en la base de datos",
+        raise error_bd_a_http(
+            exc, "No se pudo crear la refaccion en la base de datos"
         ) from exc
 
     db.refresh(refaccion)

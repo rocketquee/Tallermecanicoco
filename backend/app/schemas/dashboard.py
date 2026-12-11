@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 # ============================================================
@@ -187,6 +187,48 @@ class Ficha360Vehiculo(BaseModel):
 # Autos de Cortesía
 # ============================================================
 
+class AutoCortesiaCreate(BaseModel):
+    """Alta de auto de cortesía (sin id: lo genera PostgreSQL)."""
+
+    placas: str = Field(..., min_length=3, max_length=20)
+    marca: str = Field(..., min_length=1, max_length=50)
+    modelo: str = Field(..., min_length=1, max_length=50)
+    anio: Optional[int] = Field(None, ge=1900, le=2100)
+    color: Optional[str] = Field(None, max_length=30)
+    kilometraje_actual: int = Field(0, ge=0)
+    disponible: bool = True
+    notas: Optional[str] = None
+
+    @field_validator("placas", mode="before")
+    @classmethod
+    def _limpiar_placas(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return valor.strip().upper()
+        return valor
+
+    @field_validator("marca", "modelo", "color", "notas", mode="before")
+    @classmethod
+    def _limpiar_texto(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = " ".join(valor.split())
+            return valor or None
+        return valor
+
+    @field_validator("anio", mode="before")
+    @classmethod
+    def _anio_cero_a_none(cls, valor: object) -> object:
+        if valor in (0, "0", ""):
+            return None
+        return valor
+
+    @field_validator("disponible", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
+
+
 class AutoCortesiaOut(BaseModel):
     """Auto de cortesía en la flota."""
 
@@ -236,21 +278,37 @@ class PrestamoCortesiaOut(BaseModel):
 class PrestamoCreate(BaseModel):
     """Crear préstamo."""
 
-    auto_cortesia_id: int
-    cliente_id: int
-    orden_id: Optional[int] = None
+    auto_cortesia_id: int = Field(..., gt=0)
+    cliente_id: int = Field(..., gt=0)
+    orden_id: Optional[int] = Field(None, gt=0)
     fecha_regreso_estimada: Optional[datetime] = None
-    km_salida: int
-    nivel_combustible_salida: Optional[int] = None
+    km_salida: int = Field(..., ge=0)
+    nivel_combustible_salida: Optional[int] = Field(None, ge=0, le=100)
     danos_salida: Optional[str] = None
+
+    @field_validator("danos_salida", mode="before")
+    @classmethod
+    def _limpiar_danos(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = valor.strip()
+            return valor or None
+        return valor
 
 
 class PrestamoDevolucion(BaseModel):
     """Devolver préstamo."""
 
-    km_regreso: int
-    nivel_combustible_regreso: Optional[int] = None
+    km_regreso: int = Field(..., ge=0)
+    nivel_combustible_regreso: Optional[int] = Field(None, ge=0, le=100)
     danos_regreso: Optional[str] = None
+
+    @field_validator("danos_regreso", mode="before")
+    @classmethod
+    def _limpiar_danos(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = valor.strip()
+            return valor or None
+        return valor
 
 
 # ============================================================
@@ -281,11 +339,24 @@ class RecordatorioOut(BaseModel):
 class RecordatorioCreate(BaseModel):
     """Crear recordatorio."""
 
-    vehiculo_id: int
-    servicio_id: Optional[int] = None
-    descripcion: str
+    vehiculo_id: int = Field(..., gt=0)
+    servicio_id: Optional[int] = Field(None, gt=0)
+    descripcion: str = Field(..., min_length=1, max_length=200)
     fecha_objetivo: Optional[date] = None
-    km_objetivo: Optional[int] = None
+    km_objetivo: Optional[int] = Field(None, ge=0)
+
+    @field_validator("descripcion", mode="before")
+    @classmethod
+    def _limpiar_descripcion(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return " ".join(valor.split())
+        return valor
+
+    @model_validator(mode="after")
+    def _validar_objetivo(self) -> "RecordatorioCreate":
+        if self.fecha_objetivo is None and self.km_objetivo is None:
+            raise ValueError("Debe indicar al menos fecha_objetivo o km_objetivo")
+        return self
 
 
 class EncuestaOut(BaseModel):
@@ -306,9 +377,17 @@ class EncuestaOut(BaseModel):
 class EncuestaCreate(BaseModel):
     """Crear encuesta."""
 
-    orden_id: int
+    orden_id: int = Field(..., gt=0)
     calificacion: int = Field(..., ge=1, le=5)
     comentario: Optional[str] = None
+
+    @field_validator("comentario", mode="before")
+    @classmethod
+    def _limpiar_comentario(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = valor.strip()
+            return valor or None
+        return valor
 
 
 # ============================================================

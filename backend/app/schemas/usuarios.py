@@ -7,7 +7,8 @@ HTTPS y el backend la guarda ya cifrada con scrypt.
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 RolUsuario = Literal["Administrador", "Recepcion", "Mecanico"]
 
@@ -31,6 +32,14 @@ class UsuarioCreateIn(BaseModel):
     password: str = Field(..., min_length=8, max_length=128)
     rol: RolUsuario
     mecanico_id: Optional[int] = Field(None, gt=0)
+    activo: bool = Field(True, description="Estado activo del usuario (por defecto True)")
+
+    @field_validator("nombre", "correo", mode="before")
+    @classmethod
+    def _limpiar_texto(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            return " ".join(valor.split())
+        return valor
 
 
 class UsuarioUpdateIn(BaseModel):
@@ -39,6 +48,21 @@ class UsuarioUpdateIn(BaseModel):
     rol: Optional[RolUsuario] = None
     mecanico_id: Optional[int] = Field(None, gt=0)
     activo: Optional[bool] = None
+
+    @field_validator("nombre", "correo", mode="before")
+    @classmethod
+    def _limpiar_texto(cls, valor: object) -> object:
+        if isinstance(valor, str):
+            valor = " ".join(valor.split())
+            return valor or None
+        return valor
+
+    @field_validator("activo", mode="before")
+    @classmethod
+    def _booleano_estricto(cls, valor: object) -> object:
+        if valor is None or isinstance(valor, bool):
+            return valor
+        raise ValueError("debe ser booleano (true o false), no entero (1/0)")
 
 
 class RestablecerPasswordIn(BaseModel):

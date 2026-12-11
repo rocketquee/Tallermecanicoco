@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import confirmar_transaccion, error_bd_a_http
 from app.core.deps import UsuarioActual, requiere_roles
 from app.models import (
     Bitacora,
@@ -354,9 +355,8 @@ def crear_compra(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo registrar la compra en la base de datos",
+        raise error_bd_a_http(
+            exc, "No se pudo registrar la compra en la base de datos"
         ) from exc
 
     db.refresh(compra)
@@ -387,14 +387,7 @@ def _compra_bloqueada(db: Session, compra_id: int) -> Compra:
 
 
 def _guardar_cambio(db: Session, detalle_error: str) -> None:
-    try:
-        db.commit()
-    except SQLAlchemyError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=detalle_error,
-        ) from exc
+    confirmar_transaccion(db, detalle_error)
 
 
 def _umbral_piezas_caras(db: Session) -> Decimal:

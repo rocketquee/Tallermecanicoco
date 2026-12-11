@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, requiere_roles
 from app.models import Bitacora, OrdenServicio, Pago, Parametro
 from app.schemas.ordenes import EstadoOrden
@@ -364,9 +365,8 @@ def registrar_pago(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="No se pudo registrar el pago en la base de datos",
+        raise error_bd_a_http(
+            exc, "No se pudo registrar el pago en la base de datos"
         ) from exc
 
     db.refresh(pago)

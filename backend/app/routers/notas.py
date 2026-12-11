@@ -21,6 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.database import get_db
+from app.core.db_errors import error_bd_a_http
 from app.core.deps import UsuarioActual, get_current_user, requiere_roles
 from app.models import Bitacora, NotaOrden, OrdenServicio, OrdenMecanico, Usuario
 from app.schemas.notas import NotaOrdenCreate, NotaOrdenOut
@@ -163,7 +164,7 @@ def crear_nota(
         db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail="No se pudo crear la nota") from exc
+        raise error_bd_a_http(exc, "No se pudo crear la nota") from exc
 
     db.refresh(nota)
     return _construir_salida(db, nota)
